@@ -7,6 +7,8 @@ import errno
 from src.btap.common_paths import common_paths
 from icecream import ic
 
+CONTAINER_OUTPUT_PATH = '/openstudio-standards/utilities/btap_cli/output'
+
 class DockerBTAPJob:
     def __init__(self, batch=None, job_id=None, analysis_name = None ):
         self.batch = batch
@@ -71,8 +73,9 @@ class DockerBTAPJob:
         self.local_json_file_path = common_paths.analysis_output_job_id_btap_json_path(job_id=self.job_id)
 
     def _command_args(self):
-        args = []
-        return args
+        # The runs folder is mounted as the container output folder, so each job's input folder is inside it.
+        return [f"--input_path {CONTAINER_OUTPUT_PATH}/{self.job_id}",
+                f"--output_path {CONTAINER_OUTPUT_PATH}"]
     def _container_command(self):
         arg_string = ''
         for arg in self._command_args():
@@ -101,12 +104,10 @@ class DockerBTAPJob:
             with open(file_path, 'r') as file:
                 return str(file.read())
     def _run_container(self):
-        # Run the simulation
-        result = self.batch.image_manager.run_container(
-            volumes=self.__volume_mounts(),
+        self.batch.image_manager.exec_in_container(
+            container_id=self.batch.get_container().id,
             engine_command=self._container_command(),
             run_options=self.run_options)
-        # engine post process successful run.
     def _enumerate_eplus_warnings(self, job_data=None):
         job_data['eplus_warnings'] = sum(
             1 for d in job_data['eplusout_err_table'] if d.get('error_type') == 'warning')
@@ -124,18 +125,7 @@ class DockerBTAPJob:
         Path(os.path.dirname(self.local_json_file_path)).mkdir(parents=True, exist_ok=True)
         with open(self.local_json_file_path, 'w') as outfile:
             json.dump(job_data, outfile, indent=4)
-    #private methods
-    def __volume_mounts(self):
-        volumes = {
-            self.analysis_output_folder: {
-                'bind': '/openstudio-standards/utilities/btap_cli/output',
-                'mode': 'rw'},
-            self.analysis_input_job_id_folder: {
-                'bind': '/openstudio-standards/utilities/btap_cli/input',
-                'mode': 'rw'},
-        }
-        return volumes
-    
+
     def _was_datapoint_file_generated(self):
         try:
             os.path.isfile(self.local_json_file_path)

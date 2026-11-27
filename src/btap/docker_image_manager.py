@@ -107,43 +107,35 @@ class DockerImageManager:
     def get_threads(self):
         return os.cpu_count() - 2
 
-    # Common
-    # gets docker run command with proper volume mounts as a string.
-    def run_command_cli_string(self,
-                               volumes=None,
-                               ):
-        volume_map = ''
-        for key, value in volumes.items():
-            volume_map = volume_map + f" -v {key}:{value.get('bind')}"
-        return f"{self.cli_run_command} {volume_map} {self.get_full_image_name()} "
-
-    # ?
-    def run_container(self,
-                      volumes=None,
-                      engine_command=None,
-                      run_options=None):
-
+    # Starts a long-lived container that jobs are exec'd into.
+    def start_container(self, volumes=None):
         self.check_docker()
-        run_options['docker_command'] = f"{self.run_command_cli_string(volumes=volumes)} {engine_command}"
-        logging.info(f"Running: {run_options['docker_command']}")
-
-        # Set volumes for docker client command.
-        result = docker.from_env().containers.run(
-            # Local image name to use.
+        return docker.from_env().containers.run(
             image=self.get_full_image_name(),
-
-            # Command issued to container.
-            command=engine_command,
-
-            # host volume mount points and setting to read and write.
+            command='sleep infinity',
             volumes=volumes,
-            # Will detach from current thread.. don't do it if you don't understand this.
-            detach=False,
-            # This deletes the container on exit otherwise the container
-            # will bloat your system.
+            detach=True,
+            # Removes the container once it is stopped.
             auto_remove=True
         )
-        return result
+
+    def exec_in_container(self,
+                          container_id=None,
+                          engine_command=None,
+                          run_options=None):
+        run_options['docker_command'] = f"docker exec {container_id} {engine_command}"
+        logging.info(f"Running: {run_options['docker_command']}")
+        # Exec detached and poll, so long simulations don't hold an HTTP connection open against the client timeout.
+        api = docker.from_env().api
+        exec_id = api.exec_create(container_id, engine_command)['Id']
+        api.exec_start(exec_id, detach=True)
+        while True:
+            info = api.exec_inspect(exec_id)
+            if not info['Running'] and info['ExitCode'] is not None:
+                break
+            time.sleep(5)
+        if info['ExitCode'] != 0:
+            raise RuntimeError(f"'{engine_command}' exited with code {info['ExitCode']}")
 
     def get_batch(self):
         return DockerBatch(image_manager=self)

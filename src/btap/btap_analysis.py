@@ -346,6 +346,8 @@ class BTAPAnalysis():
         return df
 
     def shutdown_analysis(self):
+        if self.compute_environment == 'local':
+            self.batch.teardown()
         self.generate_output_file(baseline_results=self.reference_run_df)
 
     # This method creates a encoder and decoder of the simulation options to integers.  The ML and AI routines use float,
