@@ -7,11 +7,9 @@ import numpy as np
 from io import BytesIO
 import os
 import pandas as pd
-import pathlib
 from icecream import ic
 
-from concurrent.futures import ProcessPoolExecutor
-def generate_btap_reports(data_file=None, pdf_output_folder=None, max_workers=1):
+def generate_btap_reports(data_file=None, pdf_output_folder=None):
     ext = os.path.splitext(data_file)[1]
     if ext == '.csv':
         df = pd.read_csv(data_file)
@@ -65,14 +63,6 @@ def generate_btap_reports(data_file=None, pdf_output_folder=None, max_workers=1)
         generate_pdf(analysis_name, dfcopy, pdf_output_folder)
 
 
-    # with ProcessPoolExecutor(max_workers=max_workers) as exe:
-    #     for analysis_name in analysis_names:
-    #         print(analysis_name)
-    #         exe.submit(generate_pdf,analysis_name, dfcopy, pdf_output_folder)
-
-
-
-
 def generate_pdf(analysis_name, dfcopy, pdf_output_folder):
 
     pdf_output_file = os.path.join(pdf_output_folder, analysis_name + ".pdf")
@@ -85,40 +75,6 @@ def generate_pdf(analysis_name, dfcopy, pdf_output_folder):
         sensitivity_report(df=filtered_df, pdf_output=pdf_output_file)
     if algorithm_type == 'nsga2' or algorithm_type == 'sample-lhs':
         ic(analysis_name)
-
-
-
-def nsga2_report(df=None,
-                 pdf_output=None):
-    import pathlib
-    pathlib.Path(pdf_output).parent.mkdir(parents=True, exist_ok=True)
-    # Filter by sensitivity type.
-    df = df.copy().reset_index(drop=True)
-
-    # Set up FPDF Object.
-    pdf = FPDF()
-
-    # Add Page
-    pdf.add_page()
-    # First Section
-    # Iterate through all scenarios.
-    for scenario in df[':scenario'].unique():
-        ic(scenario)
-        pdf.start_section(name=f"Appendix A: ECM {scenario}", level=0, strict=True)
-        # Scatter plot
-        sns.scatterplot(
-            x="baseline_energy_percent_better",
-            y="baseline_difference_cost_equipment_total_cost_per_m_sq",
-            data=df,
-            hue=scenario,
-        ).set(title=pathlib.Path(pdf_output).stem)
-        img_buf = BytesIO()  # Create image object
-        plt.savefig(img_buf, format="svg")
-        plt.legend(loc='best', frameon=False)
-        pdf.image(img_buf, w=pdf.epw)
-        img_buf.close()
-        plt.close('all')
-    pdf.output(pdf_output)
 
 
 def sensitivity_report(df=None,

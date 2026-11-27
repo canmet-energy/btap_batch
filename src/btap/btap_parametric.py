@@ -5,7 +5,6 @@ import tqdm
 import itertools
 import concurrent.futures
 import datetime
-from random import random
 from src.btap.exceptions import FailedSimulationException
 from src.btap.btap_analysis import BTAPAnalysis
 
@@ -99,9 +98,6 @@ class BTAPParametric(BTAPAnalysis):
         return self.scenarios
 
     def run_all_scenarios(self):
-        # Failed runs counter.
-        failed_datapoints = 0
-
         # Total number of runs.
         self.file_number = len(self.scenarios)
 
@@ -123,9 +119,6 @@ class BTAPParametric(BTAPAnalysis):
                     # Save results to database.
                     job_data = future.result()
                     self.save_results_to_database(job_data)
-                    # Track failures.
-                    if not job_data['status'] != 'SUCCESS':
-                        failed_datapoints += 1
 
                     # Update user.
                     message = f'TotalRuns:{self.file_number}\tCompleted:{self.get_num_of_runs_completed()}' \

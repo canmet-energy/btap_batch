@@ -11,7 +11,6 @@ from src.btap.aws_credentials import aws_credentials
 from src.btap.aws_dynamodb import AWSResultsTable
 from src.btap.common_paths import common_paths
 import re
-from icecream import ic
 
 
 class AWSBTAPJob(DockerBTAPJob):
@@ -38,7 +37,6 @@ class AWSBTAPJob(DockerBTAPJob):
         self.target = common_paths.s3_datapoint_input_folder(job_id=self.job_id)
         # Local json file location
         self.local_json_file_path = common_paths.analysis_output_job_id_btap_json_path(job_id=self.job_id)
-        self.local_output_job_folder = common_paths.analysis_job_id_folder(job_id=self.job_id)
         # Used in postprocessing successful run from S3 and http url path construction.
         self.s3_datapoint_output_folder = common_paths.s3_datapoint_output_folder(job_id=self.job_id)
     def _command_args(self):
@@ -127,7 +125,7 @@ class AWSBTAPJob(DockerBTAPJob):
             s3_btap_data_path = os.path.join(self.s3_datapoint_output_folder, 'btap_data.json').replace('\\', '/')
             S3().s3client.head_object(Bucket=self.s3_bucket,  Key=s3_btap_data_path)
             return True
-        except Exception as error:
+        except Exception:
             return False
     
     # Private methods.

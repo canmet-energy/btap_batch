@@ -57,8 +57,6 @@ class AWSCredentials():
             # Otherwise it will use your aws user_id
             self.user_name = re.compile(".*:(.*)@.*").search(self.user_id)[1]
 
-        # User ARN (Not used currently)
-        self.user_arn = self.sts_client.get_caller_identity()["Arn"]
         # AWS Region name.
         self.region_name = boto3.Session().region_name
 

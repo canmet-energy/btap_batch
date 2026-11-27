@@ -8,7 +8,6 @@ from random import random
 from src.btap.aws_credentials import aws_credentials
 from src.btap.common_paths import common_paths
 import re
-from icecream import ic
 
 
 class AWSAnalysisJob():
@@ -28,11 +27,6 @@ class AWSAnalysisJob():
         self.target = common_paths.s3_analysis_name_folder()
 
     def submit_job(self):
-        # Timer start.
-        start = time.time()
-
-        # Variable to store all input and output information about job.
-        job_data = {}
         self.copy_files_to_run_location()
         # See https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/batch.html#Batch.Client.submit_job
         submitJobResponse = self.job_wrapper()

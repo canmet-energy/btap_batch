@@ -22,7 +22,6 @@ CONFIG_FOLDER = os.path.join(HOME, '.btap', 'config')
 CLIMATE_ONEBUILDING_FOLDER = os.path.join(RESOURCES_FOLDER, 'climate_onebuilding_weather_lists') 
 CLIMATE_ONEBUILDING_MAP    = os.path.join(CLIMATE_ONEBUILDING_FOLDER, 'file_map.json') 
 AMERICA_FOLDER             = os.path.join(CLIMATE_ONEBUILDING_FOLDER, 'america')
-EUROPE_FOLDER              = os.path.join(CLIMATE_ONEBUILDING_FOLDER, 'europe')
 HISTORIC_WEATHER_LIST      = os.path.join(AMERICA_FOLDER, 'CAN_Canada.json')
 FUTURE_WEATHER_LIST        = os.path.join(AMERICA_FOLDER, 'CAN_Canada_Future.json')
 CLIMATE_ONEBUILDING_URL    = "https://climate.onebuilding.org/"
@@ -38,27 +37,16 @@ FUTURE_WEATHER_REPO_BTAP   = "https://github.com/canmet-energy/btap_weather/raw/
 class CommonPaths():
     def set_analysis_info(self,
                           analysis_name=None,
-                          analysis_id=None,
                           local_output_folder=None,
                           project_input_folder=None,
-                          algorithm_type=None,
-                          aws_bucket='834599497928'):
+                          algorithm_type=None):
         self.local_output_folder = local_output_folder
         self._analysis_name = analysis_name
-        self._analysis_id = analysis_id
         self.project_input_folder = project_input_folder
         self.algorithm_type = algorithm_type
-        # Make output folder if it does not exist
-        #Path(local_output_folder).mkdir(parents=True, exist_ok=True)
 
     def get_project_name(self):
         return self._analysis_name
-
-    def schema_folder(self):
-        return
-
-    def get_analysis_id(self):
-        return self._analysis_id
 
     def get_build_env_name(self):
         if os.environ.get('BUILD_ENV_NAME') is None:
@@ -69,12 +57,6 @@ class CommonPaths():
     # Common
     def get_dockerfile_folder_path(self, image_name=None):
         return os.path.join(DOCKERFILES_FOLDER, image_name)
-
-    # Common
-    def get_image_config_file_path(self, image_name=None):
-        return os.path.join(self.get_dockerfile_folder_path(image_name=image_name), 'image_config.yml')
-
-
 
     # /input
     def get_project_input_folder(self):
@@ -131,11 +113,6 @@ class CommonPaths():
         return 'file:///' + os.path.join(self.analysis_job_id_folder(job_id=job_id))
 
     # S3 paths
-
-    def s3_url_prefix(self,path):
-        bucket = AWS_BUCKET
-        return f"s3://{bucket}/{path}"
-
 
     # /BUILD_ENV_NAME/analysis_name
     def s3_analysis_name_folder(self,url=False):

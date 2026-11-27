@@ -6,7 +6,6 @@ from src.btap.docker_batch import DockerBatch
 from src.btap.common_paths import common_paths
 import time
 import subprocess
-from icecream import ic
 
 
 class DockerImageManager:
@@ -16,10 +15,8 @@ class DockerImageManager:
 
     def __init__(self,
                  build_env_name = None,
-                 image_name=None,
-                 compute_environement=None):
+                 image_name=None):
         self.build_env_name = build_env_name
-        self.cli_run_command = "docker run --rm"
         self.cli_build_command = "docker build"
         self.image_name = image_name
         self.build_args = None
@@ -44,14 +41,6 @@ class DockerImageManager:
         build_args['BUILD_ENV_NAME'] = common_paths.get_build_env_name()
         return build_args
 
-    def get_image(self):
-        self.check_docker()
-        try:
-            image = docker.from_env().images.get(name=self.get_full_image_name())
-        except docker.errors.ImageNotFound as err:
-            image = None
-        return image
-
     # Common
     def get_full_image_name(self):
         if self.build_env_name is None:
@@ -75,7 +64,7 @@ class DockerImageManager:
         container_client = docker.from_env()
         start = time.time()
         try:
-            image, json_log = container_client.images.build(
+            image, _ = container_client.images.build(
                 # Path to docker file.
                 path=common_paths.get_dockerfile_folder_path(image_name=self.image_name),
                 # Image name

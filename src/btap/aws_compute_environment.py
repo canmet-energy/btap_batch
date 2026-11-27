@@ -13,12 +13,6 @@ from src.btap.aws_iam_roles import IAMBatchServiceRole
 from src.btap.aws_ec2_info import AWS_EC2Info
 from src.btap.common_paths import common_paths
 from src.btap.aws_credentials import aws_credentials
-from icecream import ic
-
-# Role to give permissions to jobs to run.
-BATCH_JOB_ROLE = 'arn:aws:iam::834599497928:role/batchJobRole'
-# Role to give permissions to batch to run.
-BATCH_SERVICE_ROLE = 'arn:aws:iam::834599497928:role/service-role/AWSBatchServiceRole'
 
 
 class AWSComputeEnvironment:
@@ -56,7 +50,7 @@ class AWSComputeEnvironment:
             message = f'Creating EC2 instance launch template using  with {sizegb} of space named {self.launch_template_name}'
             logging.info(message)
             print(message)
-            response = self.ec2.create_launch_template(
+            self.ec2.create_launch_template(
                 DryRun=False,
                 LaunchTemplateName=self.launch_template_name,
                 LaunchTemplateData={

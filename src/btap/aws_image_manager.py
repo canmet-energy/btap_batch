@@ -7,7 +7,6 @@ from src.btap.aws_batch import AWSBatch
 from src.btap.common_paths import common_paths
 import time
 import logging
-from icecream import ic
 
 
 class AWSImageManager(DockerImageManager):
@@ -20,7 +19,6 @@ class AWSImageManager(DockerImageManager):
         super().__init__(image_name=image_name)
         self.build_env_name = build_env_name
         self.bucket = aws_credentials.account_id
-        self.region = aws_credentials.region_name
         self.compute_environment = compute_environment
         self.image_tag = 'latest'
 
@@ -160,17 +158,6 @@ class AWSImageManager(DockerImageManager):
 
     @staticmethod
     def list_repositories():
-        import boto3
-        import botocore
-        import src.btap.constants
-        aws_config = botocore.client.Config(
-            region_name='ca-central-1',
-            max_pool_connections=MAX_AWS_VCPUS,
-            retries={'max_attempts': 60,
-                     'mode': 'standard'})
-        ecr = boto3.client('ecr', config=aws_config)
-        # Initialize the object count
-        object_count = 0
         ecr = aws_credentials.ecr_client
 
         repositories = []
@@ -198,20 +185,6 @@ class AWSImageManager(DockerImageManager):
             message = f"Repository {repository_name} does not exists. Not Deleting it."
             logging.info(message)
             print(message)
-
-    def get_image(self, image_name=None, image_tag='latest'):
-        image = None
-        ecr = aws_credentials.ecr_client
-        # Get list of tags for image name on aws.
-        available_tags = sum(
-            [d.get('imageTags', [None]) for d in
-             ecr.describe_images(repositoryName=image_name)['imageDetails']],
-            [])
-        if image_tag in available_tags:
-            image = f'{aws_credentials.account_id}.dkr.ecr.{aws_credentials.region_name}.amazonaws.com/' + image_name + ':' + image_tag
-        else:
-            image = None
-        return image
 
     def get_batch(self):
         return AWSBatch(image_manager=self,

@@ -1,5 +1,4 @@
 import os
-BTAP_BATCH_VERSION = '1.1.000'
 
 # Maximum simulataneous simulations per analyses
 MAX_SIMULATIONS_PER_ANALYSIS = 500
@@ -42,22 +41,7 @@ DOCKERFILES_FOLDER = os.path.join(os.path.dirname(os.path.realpath(__file__)), '
 # Location of previously run baseline simulations to compare with design scenarios
 BASELINE_RESULTS = os.path.join(
     os.path.dirname(os.path.realpath(__file__)), '..', 'resources', 'reference', 'output.xlsx')
-# Location of space_type library for NECB2011
-NECB2011_SPACETYPE_PATH = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'resources',
-                                       'space_type_library', 'NECB2011_space_types.osm')
 
-# These resources were created either by hand or default from the AWS web console.
-# If moving this to another aws account,
-# recreate these 3 items in the new account. Also create s3 bucket to use named based account id like we did here.
-# That should be all you need.. Ideally these should be created programmatically.
-# Role used to build images on AWS Codebuild and ECR.
-CLOUD_BUILD_SERVICE_ROLE = 'arn:aws:iam::834599497928:role/service-role/codebuild-test-service-role'
-# Role to give permissions to jobs to run.
-BATCH_JOB_ROLE = 'arn:aws:iam::834599497928:role/batchJobRole'
-# Role to give permissions to batch to run.
-BATCH_SERVICE_ROLE = 'arn:aws:iam::834599497928:role/service-role/AWSBatchServiceRole'
 # Max Retry attemps for aws clients.
 AWS_MAX_RETRIES = 90
-# Dockerfile url location
-DOCKERFILE_URL = 'https://raw.githubusercontent.com/canmet-energy/btap_cli/dev/Dockerfile'
 RSMEANS_CURRENT_YEAR = '2025'

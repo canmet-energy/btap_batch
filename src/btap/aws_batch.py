@@ -1,6 +1,3 @@
-from src.btap.constants import WORKER_CONTAINER_MEMORY
-from src.btap.constants import WORKER_CONTAINER_VCPU
-from src.btap.constants import INSTANCE_STORAGE_SIZE_GB
 import time
 import logging
 from random import random
@@ -9,12 +6,6 @@ from src.btap.aws_iam_roles import IAMBatchJobRole
 from src.btap.aws_job import AWSBTAPJob
 from src.btap.aws_analysis_job import AWSAnalysisJob
 from src.btap.common_paths import common_paths
-from icecream import ic
-
-# Role to give permissions to jobs to run.
-BATCH_JOB_ROLE = 'arn:aws:iam::834599497928:role/batchJobRole'
-# Role to give permissions to batch to run.
-BATCH_SERVICE_ROLE = 'arn:aws:iam::834599497928:role/service-role/AWSBatchServiceRole'
 
 
 class AWSBatch:

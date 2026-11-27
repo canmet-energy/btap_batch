@@ -3,17 +3,14 @@ import json
 import yaml
 import time
 from pathlib import Path
-import errno
 from src.btap.common_paths import common_paths
-from icecream import ic
 
 CONTAINER_OUTPUT_PATH = '/openstudio-standards/utilities/btap_cli/output'
 
 class DockerBTAPJob:
-    def __init__(self, batch=None, job_id=None, analysis_name = None ):
+    def __init__(self, batch=None, job_id=None):
         self.batch = batch
         self.job_id = job_id
-        self.analysis_name = analysis_name # Not used but may be in the future.
         self.engine_command = 'bundle exec ruby btap_cli.rb'
         self._set_paths()
     #public
@@ -67,9 +64,7 @@ class DockerBTAPJob:
     def _job_url(self):
         return common_paths.local_job_url(job_id=self.job_id)
     def _set_paths(self):
-        self.analysis_output_folder = common_paths.algorithm_run_folder()
         self.analysis_output_job_id_folder = common_paths.analysis_job_id_folder(job_id=self.job_id)
-        self.analysis_input_job_id_folder = common_paths.analysis_job_id_folder(job_id=self.job_id)
         self.local_json_file_path = common_paths.analysis_output_job_id_btap_json_path(job_id=self.job_id)
 
     def _command_args(self):
@@ -88,9 +83,6 @@ class DockerBTAPJob:
         # No files to copy for local run.
         return True
     def _get_job_results(self):
-        # If file was not created...raise an error.
-        #if not os.path.isfile(self.local_json_file_path):
-        #    raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), self.local_json_file_path)
         # Open the btap Data file in analysis dict.
         file = open(self.local_json_file_path, 'r')
         result_data = json.load(file)

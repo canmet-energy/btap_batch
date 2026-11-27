@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Dash, callback, html, dcc, dash_table, Input, Output, State, MATCH, ALL
+from dash import Dash, html, dcc, dash_table, Input, Output, State
 import dash_bootstrap_components as dbc
 from sklearn.preprocessing import LabelEncoder
 import copy
@@ -252,9 +252,6 @@ class Data:
 
     def get_building_types(self):
         return [{'label': d, 'value': d} for d in self.df[':building_type'].unique().tolist()]
-
-    def get_epw_locations(self):
-        return [{'label': d, 'value': d} for d in self.df[':epw_file'].unique().tolist()]
 
     def get_epw_locations(self):
         return [{'label': d, 'value': d} for d in self.df[':epw_file'].unique().tolist()]

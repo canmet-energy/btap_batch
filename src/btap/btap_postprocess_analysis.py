@@ -14,7 +14,6 @@ from src.btap.aws_credentials import aws_credentials
 from src.btap.aws_dynamodb import AWSResultsTable
 from src.btap.aws_s3 import S3
 from src.btap.constants import BASELINE_RESULTS
-from icecream import ic
 
 # This class processes the btap_batch file to add columns as needed. This is a separate class as this can be applied
 # independant of simulation runs.
@@ -140,7 +139,6 @@ class PostProcessResults():
                 "https://s3\.console\.aws\.amazon\.com/s3/buckets/(\d*)\?region=(.*)&prefix=(.*)")
             m = p.match(row['datapoint_output_url'])
             bucket = m.group(1)
-            region = m.group(2)
             prefix = m.group(3)
             s3_file_path = prefix + file_path
             target_on_local = os.path.join(bin_folder, row[':datapoint_id'] + extension)
@@ -399,13 +397,6 @@ class PostProcessResults():
                     'zones_total_outdoor_air_natural_ventilation_flow_per_exterior_area_m3_per_s_m2_y']
                 self.btap_data_df['baseline_zones_total_outdoor_air_natural_ventilation_m3'] = df[
                     'zones_total_outdoor_air_natural_ventilation_m3_y']
-
-    def add_baseline_percent_diff(self, df, name):
-        if ((name + '_y' in df.columns) and (
-                name + '_x' in df.columns)):
-            self.btap_data_df['baseline_percent_difference_'+ name] = round(
-                ((df[name + '_y'] - df[
-                    name + '_x' ]) * 100.0 / df[name + '_y']), 1).values
 
     def add_baseline_diff(self, df, name):
         if ((name + '_y' in df.columns) and (

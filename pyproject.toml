@@ -14,7 +14,6 @@ dependencies = [
     "cryptography==46.0.3",
     "pandas==2.3.3",
     "scikit-optimize==0.10.2",
-    "openstudio==3.11.0",
     "numpy==2.2.6",
     "tqdm==4.67.1",
     "docker==7.1.0",

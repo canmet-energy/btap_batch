@@ -1,19 +1,6 @@
-from src.btap.btap_analysis import BTAPAnalysis
 import copy
 import logging
 from src.btap.btap_parametric import BTAPParametric
-class BTAPPackages(BTAPParametric):
-
-    def add_packages(self, packages = None):
-        # Create default options scenario. Uses first value of all arrays.
-        for run_option in packages:
-            run_option[':algorithm_type'] = 'sensitivity_best_packages'
-            self.scenarios.append(run_option)
-
-    def compute_scenarios(self):
-        message = f'Number of Scenarios {len(self.scenarios)}'
-        logging.info(message)
-        return self.scenarios
 
 
 # Class to manage Sensitivity analysis
@@ -55,62 +42,3 @@ class BTAPSensitivity(BTAPParametric):
         ranked_df['peak_shaving_rank'] = ranked_df['energy_peak_electric_w_per_m_sq'].rank(ascending=True)
 
         return ranked_df
-
-    @staticmethod
-    def run_sensitivity_best_packages(
-                                      output_folder=None,
-                                      project_input_folder=None,
-                                      df = None,
-                                      compute_environment='local'):
-        import pandas as pd
-        import os
-
-        # Filter by sensitivity type.
-        sensitivity_df = df.query("`:algorithm_type` == 'sensitivity'").copy().reset_index(drop=True)
-
-        reference_run_df = df.query("`:algorithm_type` == 'reference'").copy().reset_index(drop=True)
-
-        # Rank the results.
-        ranked_df = BTAPSensitivity.rank_sensitivity_ecms(sensitivity_df)
-        # Create packages
-        package_names = [
-            'energy_savings_rank',
-            'ghg_savings_rank',
-            'peak_shaving_rank',
-        ]
-        # Get information from sensitivity input.yml
-        analysis_config, analysis_input_folder, analyses_folder = BTAPAnalysis.load_analysis_input_file(
-            analysis_config_file=os.path.join(project_input_folder, 'input.yml'))
-
-        baseline_options_list = analysis_config[':options']
-        baseline_options = dict()
-        for item in baseline_options_list.items():
-            baseline_options[item[0]] = item[1][0]
-
-        best_packages = list()
-        for package_name in package_names:
-            package_df = ranked_df.sort_values([package_name], ascending=True).groupby(
-                ':scenario').head(1)
-            package = baseline_options.copy()
-            package[':scenario'] = package_name
-            for row in package_df[[':scenario', 'scenario_value']].values:
-                package[row[0]] = row[1]
-            best_packages.append(package)
-
-        analysis_config, analysis_input_folder, analyses_folder = BTAPAnalysis.load_analysis_input_file(
-            analysis_config_file=os.path.join(project_input_folder, 'input.yml'))
-
-        if compute_environment == 'local' or compute_environment == 'local_managed_aws_workers':
-            analysis_config[':compute_environment'] = compute_environment
-
-        analysis_config[':algorithm_type'] = 'sensitivity_best_packages'
-
-        print(analysis_config[':compute_environment'])
-
-        bp = BTAPPackages(analysis_config=analysis_config,
-                          analysis_input_folder=analysis_input_folder,
-                          output_folder=output_folder,
-                          reference_run_df=reference_run_df)
-        bp.add_packages(best_packages)
-        return bp
-

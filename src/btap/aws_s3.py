@@ -29,40 +29,6 @@ class S3:
         # Create the s3 client.
         self.s3client = aws_credentials.s3_client
 
-    # Method to delete a bucket. Not used
-    def delete_bucket(self, bucket_name):
-        message = f'Deleting S3 {bucket_name}'
-        print(message)
-        logging.info(message)
-        self.s3client.delete_bucket(Bucket=bucket_name)
-
-    # Method to check if a bucket exists.
-    def check_bucket_exists(self, bucket_name):
-        exists = True
-        try:
-            self.s3client.meta.client.head_bucket(Bucket=bucket_name)
-        except botocore.exceptions.ClientError as e:
-            # If a client error is thrown, then check that it was a 404 error.
-            # If it was a 404 error, then the bucket does not exist.
-            error_code = e.response['Error']['Code']
-            if error_code == '404':
-                exists = False
-        return exists
-
-    # Method to create a bucket.
-    def create_bucket(self, bucket_name):
-        message = f'Creating S3 {bucket_name}'
-        print(message)
-        logging.info(message)
-        self.s3client.create_bucket(
-            ACL='private',
-            Bucket=bucket_name,
-            CreateBucketConfiguration={
-                'LocationConstraint': 'ca-central-1'
-            },
-            ObjectLockEnabledForBucket=False
-        )
-
     # Method to download folder. Single threaded.
     def download_s3_folder(self, s3_folder, local_dir=None):
         if CloudPath(s3_folder).exists():
@@ -138,7 +104,6 @@ class S3:
     #                pattern='output.xlsx')
 
     def s3_get_list_of_folders_in_folder(self, bucket=None, prefix=None, delimiter='/'):
-        from icecream import ic
         folders = []
         import boto3
         client = boto3.client('s3')

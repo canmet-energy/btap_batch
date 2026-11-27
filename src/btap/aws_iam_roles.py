@@ -1,6 +1,5 @@
 import logging
 import json
-from icecream import ic
 from src.btap.aws_credentials import aws_credentials
 from src.btap.common_paths import common_paths
 
@@ -54,7 +53,7 @@ class IAMRoles():
                     RoleName=self.full_role_name(),
                     PolicyArn=mp.get('PolicyArn')
                 )
-            response = iam.delete_role(
+            iam.delete_role(
                 RoleName=self.full_role_name()
             )
         except iam.exceptions.NoSuchEntityException:

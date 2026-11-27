@@ -2,7 +2,6 @@ import os
 import threading
 from src.btap.docker_job import DockerBTAPJob, CONTAINER_OUTPUT_PATH
 from src.btap.common_paths import common_paths
-from icecream import ic
 
 # Class to manage local Docker batch run. All jobs run in parallel inside one shared container.
 class DockerBatch():

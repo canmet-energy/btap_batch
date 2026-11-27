@@ -108,22 +108,6 @@ def git_solution_sets():
         {'name': 'WaterSystems:NaturalGas', 'frequency': 'hourly'},
     ]
 
-    # Not used yet may run again once
-    HOURLY_OUTPUT_VARIABLES = [
-        {'key': '*', 'variable': 'Zone Predicted Sensible Load to Setpoint Heat Transfer Rate', 'frequency': 'hourly',
-         'operation': '*', 'unit': '*'},
-        {'key': '*', 'variable': 'Zone Predicted Sensible Load to Heating Setpoint Heat Transfer Rate',
-         'frequency': 'hourly', 'operation': '*', 'unit': '*'},
-        {'key': '*', 'variable': 'Zone Predicted Sensible Load to Cooling Setpoint Heat Transfer Rate',
-         'frequency': 'hourly', 'operation': '*', 'unit': '*'},
-        {'key': '*', 'variable': 'Zone Predicted Moisture Load Moisture Transfer Rate', 'frequency': 'hourly',
-         'operation': '*', 'unit': '*'},
-        {'key': '*', 'variable': 'Zone Predicted Moisture Load to Humidifying Setpoint Moisture Transfer Rate',
-         'frequency': 'hourly', 'operation': '*', 'unit': '*'},
-        {'key': '*', 'variable': 'Zone Predicted Moisture Load to Dehumidifying Setpoint Moisture Transfer Rate',
-         'frequency': 'hourly', 'operation': '*', 'unit': '*'},
-    ]
-
     pwd = (os.path.dirname(os.path.realpath(__file__)))
     output_folder = os.path.join(pwd, 'output')
     pathlib.Path(output_folder).mkdir(parents=True, exist_ok=True)
@@ -140,9 +124,7 @@ def git_solution_sets():
 
     if HOURLY:
         optimization_template[':output_meters'] = HOURLY_OUTPUT_METERS
-        #optimization_template[':output_variables'] = HOURLY_OUTPUT_VARIABLES
         sensitivity_template[':output_meters'] = HOURLY_OUTPUT_METERS
-        #sensitivity_template[':output_variables'] = HOURLY_OUTPUT_VARIABLES
     else: # turn off hourly output. Faster runs.
         optimization_template[':output_meters'] = []
         optimization_template[':output_variables'] = []

@@ -125,7 +125,7 @@ def build(**kwargs):
 @click.option('--compute_environment', '-c', default=None,
               help=f'For advanced users. Override the computer environment in the build_config.yml.')
 def run(**kwargs):
-    from src.btap.cli_helper_methods import analysis, load_config
+    from src.btap.cli_helper_methods import analysis
     """
     This command will invoke an analysis, a set of simulations based on the input.yml contained in your project_folder.
     Please see the 'examples' folder for examples of how to run different types of analyses. Note: The build_environment

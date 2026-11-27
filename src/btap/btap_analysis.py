@@ -1,4 +1,3 @@
-import openstudio
 import logging
 import os
 import pathlib
@@ -7,9 +6,7 @@ import yaml
 import pandas as pd
 import shutil
 from sklearn import preprocessing
-from src.btap.exceptions import OSMErrorException
 from src.btap.aws_s3 import S3
-from src.btap.constants import NECB2011_SPACETYPE_PATH
 from src.btap.btap_postprocess_analysis import PostProcessResults
 from src.btap.docker_image_manager import DockerImageManager
 from src.btap.aws_image_manager import AWSImageManager
@@ -22,54 +19,6 @@ import jsonschema
 
 # Parent Analysis class from with all analysis inherit
 class BTAPAnalysis():
-    # This does some simple check on the osm file to ensure that it has the required inputs for btap.
-    @staticmethod
-    def check_list(osm_file):
-        print("Preflight check of local osm file.")
-        # filepath = r"C:\Users\plopez\PycharmProjects\btap_batch\examples\idp\idp_example_elim\b6056cd4-e4f5-44eb-ae57-73b624faa5ce\output\0fba95bd-455a-44f4-8532-2e167a95cffa\sizing_folder\autozone_systems\run\in.osm"
-        version_translator = openstudio.osversion.VersionTranslator()
-        model = version_translator.loadModel(openstudio.path(osm_file)).get()
-        necb_lib = openstudio.osversion.VersionTranslator().loadModel(openstudio.path(NECB2011_SPACETYPE_PATH)).get()
-
-        messages = ''
-        if not model.getBuilding().standardsBuildingType().is_initialized():
-            messages += f"OS:Building, you have not defined the standardsBuildingType\n"
-
-        if not model.getBuilding().standardsNumberOfAboveGroundStories().is_initialized():
-            messages += f"OS:Building, you have not defined the standardsNumberOfAboveGroundStories\n"
-
-        if not model.getBuilding().standardsNumberOfStories().is_initialized():
-            messages += f"OS:Building, you have not defined the standardsNumberOfStories\n"
-
-        for space in model.getSpaces():
-            if not space.spaceType().is_initialized():
-                messages += f"OS:Space {space.name().get()} does not have a spacetype defined.\n"
-
-            if not space.thermalZone().is_initialized():
-                messages += f"OS:Space {space.name().get()} is not associated with a zone.\n"
-        model_spacetypes = []
-        for spacetype in model.getSpaceTypes():
-            if not spacetype.standardsBuildingType().is_initialized():
-                messages += f"OS:SpaceType {spacetype.name().get()} does not have a standardBuildingType defined.\n"
-            if not spacetype.standardsSpaceType().is_initialized():
-                messages += f"OS:SpaceType {spacetype.name().get()} does not have a standardsSpaceType defined.\n"
-
-            if spacetype.standardsSpaceType().is_initialized() and spacetype.standardsBuildingType().is_initialized():
-                model_spacetypes.append(spacetype.standardsBuildingType().get() + spacetype.standardsSpaceType().get())
-
-        # Check if we are using NECB2011 spacetypes
-        necb_space_types = list(
-            map(lambda
-                    space_type_temp: space_type_temp.standardsBuildingType().get() + space_type_temp.standardsSpaceType().get(),
-                necb_lib.getSpaceTypes()))
-        for st in model_spacetypes:
-            if st not in necb_space_types:
-                messages += f"OS:SpaceType {st} is not associated a valid NECB2011 spacetype.\n"
-
-        if len(messages) > 0:
-            logging.error(f"The errors below need to be fixed in your osm file.\n{messages}\n")
-            raise OSMErrorException(f"The osm file {osm_file} is misconfigured.. Analysis aborted.\n")
-
     def get_local_osm_files(self):
         osm_list = {}
         osm_folder = os.path.join(self.analysis_input_folder, 'osm_folder')
@@ -112,8 +61,7 @@ class BTAPAnalysis():
         self.options = self.analysis_config.get(':options')
 
         # Setting paths to current context.
-        common_paths.set_analysis_info(analysis_id=self.analysis_id,
-                                  analysis_name=self.analysis_name,
+        common_paths.set_analysis_info(analysis_name=self.analysis_name,
                                   local_output_folder=self.output_folder,
                                   project_input_folder=self.analysis_input_folder,
                                   algorithm_type=self.algorithm_type)
@@ -121,7 +69,6 @@ class BTAPAnalysis():
         # btap specific.
         self.output_variables = self.analysis_config[':output_variables']
         self.output_meters = self.analysis_config[':output_meters']
-        self.run_annual_simulation = True
 
         if self.compute_environment == 'local':
             print(f"running on {self.compute_environment}")
@@ -141,7 +88,6 @@ class BTAPAnalysis():
 
         # Storage items
         self.btap_data_df = []
-        self.failed_df = []
 
 
 
@@ -278,7 +224,6 @@ class BTAPAnalysis():
         run_options[':enable_carbon'] = self.enable_carbon
 
         # Local Paths
-        local_datapoint_input_folder = os.path.join(common_paths.algorithm_folder(), job_id)
         local_run_option_file = os.path.join(common_paths.analysis_job_id_folder(job_id=job_id), 'run_options.yml')
 
         # Save run_option file for this simulation.
@@ -322,23 +267,10 @@ class BTAPAnalysis():
         return job_data
 
     def sort_results(self, results):
-        # Set up dict for top/high level data from btap_data.json output
+        # Keep only top level scalar values from btap_data.json; lists (tables) and dicts are dropped.
         dp_values = {}
-        # Set up arrays for tabular information contained in btap_date.json
-        dp_tables = []
-        # Set up arrays for dicts information contained in btap_data.json
-        dp_dicts = []
-        # interate through all btap_data top level keys.
         for key in results:
-            if isinstance(results[key], list):
-                # if the value is a list.. it is probably a table.. so put it in the tables array. Nothing will be done with this
-                # at the moment.
-                dp_tables.append(results[key])
-            elif isinstance(results[key], dict):
-                # if the value is a dict.. it is probably a configuration information.. so put it in array. Nothing will be done with this
-                dp_tables.append(results[key])
-            else:
-                # otherwise store the key.
+            if not isinstance(results[key], (list, dict)):
                 dp_values[key] = results[key]
         # Convert dp_values to dataframe and add to sql table named 'btap_data'
         logging.info(f'obtained dp_values= {dp_values}')
@@ -486,8 +418,3 @@ class BTAPAnalysis():
                 S3().upload_file(source_zip, aws_credentials.account_id, s3_target_zip)
             print("Data upload to S3 Complete")
         return
-
-    @staticmethod
-    def generate_pdf_report(df=None,
-                            pdf_output=None):
-        return None
