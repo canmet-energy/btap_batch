@@ -938,7 +938,7 @@ def get_number_of_failures(job_queue_name='btap_cli'):
 def generate_build_config(build_config_path = None):
     import yaml
 
-    config = f"""
+    config = rf"""
 # This is the name of the build environment. This will prefix all images, s3 folders, and resources created on aws. Please ensure that it is 24 characters long or less, only uses numbers and lowercase letters, and includes no spaces or special characters aside from underscore. Use the underscore character instead of spaces.
 build_env_name: {USER.lower()}
 
