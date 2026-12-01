@@ -1,13 +1,14 @@
-# Costing 
+# Costing
+
 This section explains how costing is used in btap_batch.
 
-There are two files included in the btap_batch repository which describe costing. One is [costs.csv](../resources/costing/costs.csv), and the other is [costs_local_factors.csv](../resources/costing/costs_local_factors.csv). They are described below. Note that all of the costs and local factors inculded in this repository are test values only and do not represent actual costs. You are resoponisble for modifying the files yourself to inculde your own costs either from a commercial costing service or by supplying your own estimated costs.
+There are two files included in the btap_batch repository which describe costing. One is [costs.csv](../resources/costing/costs.csv), and the other is [costs_local_factors.csv](../resources/costing/costs_local_factors.csv). They are described below. Note that all of the costs and local factors inculded in this repository are test values only and do not represent actual costs. You are responsible for modifying the files yourself to inculde your own costs either from a commercial costing service or by supplying your own estimated costs.
 
 ## [costs.csv](../resources/costing/costs.csv)  
 
 This file includes the costs for individual items used by BTAP to calculate costs.  Each item has three costs associated with it:  materialOpCost, laborOpCost, and equipmentOpCost.  The materialOpCost describes the cost of the item itself.  For example, the cost for item id 170468, "Elbow, 90 Deg., steel, malleable iron, black, straight, threaded, 150 lb., 1/2"" is $4.84. That means that the cost to purchase that item is $4.84. The laborOptCost is the cost associated with installation. Again, using the cost for item id 170468, we estimate it costs $52.45 for someone to install the item in a building. Finally, the equipmentOpCost is the cost associated with any additional services required as part of the installation. An example would be the costs associated with using a crane, or other piece of equipment, to install the item. Most items do not inculde equiemntOpCost.
 
-When updating the costs.csv file with your own costing information, look for the id of the item in the costing files [here](https://github.com/NatLabRockies/openstudio-standards/tree/nrcan/lib/openstudio-standards/btap/costing/common_resources) to determine the units the costs are in. For the example above, the cost is for each item. However, for some itmes the costs are per linear foot, or 100 linear feet (if no unit is provided then assume it is for each item).
+When updating the costs.csv file with your own costing information, look for the id of the item in the costing files [here](https://github.com/NatLabRockies/openstudio-standards/tree/nrcan/lib/openstudio-standards/btap/common) to determine the units the costs are in. For the example above, the cost is for each item. However, for some itmes the costs are per linear foot, or 100 linear feet (if no unit is provided then assume it is for each item).
 
 ## [costs_local_factors.csv](../resources/costing/costs_local_factors.csv)  
 
@@ -17,59 +18,65 @@ The costs_local_factors.csv file inclues province_state, city, division, code_pr
 
 To illustrate how this would work in practice let us consider "Ground wire, copper wire, bare solid" (id 181719) in Moose Jaw, Kingston, and St. John. From the costs.csv file, the average material and labour costs associated with the wire (id 170468) are:
 
-material: &nbsp;&nbsp;&nbsp;$4.84  
-labor: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;$209.50
+material: $4.84
+labor: $209.50
 
 Currently, of of the localization factors in the costs_local_factors.csv file are 100. This means that BTAP does not localize any of the costs in the costs.csv file (e.g. 100*cost/100 = cost). However, for the purposes of this example lets assume that we know how much more (or less expensive) the wire was in each location. Since the id for the item starts witch 18 we know this falls under the "ELECTRICAL, COMMUNICATIONS & UTIL." cost localization categary. For the three differt locations, we know we should modify the costs as follows:
 
-#### MOOSE JAW, SASKATCHEWAN 
+### MOOSE JAW, SASKATCHEWAN
 
-code_prefix: &nbsp;&nbsp;&nbsp;&nbsp;18  
-material: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;96.8  
-installation: &nbsp;&nbsp;&nbsp;&nbsp;122.4  
+code_prefix: 18
+material: 96.8
+installation: 122.4
 
-#### KINGSTON, ONTARIO 
+### KINGSTON, ONTARIO
 
-code_prefix: &nbsp;&nbsp;&nbsp;&nbsp;18  
-material: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;111.4  
-installation: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;98.8  
+code_prefix: 18
+material: 111.4
+installation: 98.8
 
-#### NEW BRUNSWICK, SAINT JOHN 
+### NEW BRUNSWICK, SAINT JOHN
 
-code_prefix: &nbsp;&nbsp;&nbsp;&nbsp;18  
-material: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;87.8  
-installiton: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;97.5  
+code_prefix: 18
+material: 87.8
+installiton: 97.5
 
 When an analysis is done, when BTAP calculates the cost for the item, it will do the following:
 
-#### MOOSE JAW, SASKATCHEWAN 
-```
+### MOOSE JAW, SASKATCHEWAN calculation
+
+```text
 cost = (4.84*96.8 + 209.50*122.4)/100 = $128.63
 ```
-#### KINGSTON, ONTARIO 
-```
+
+### KINGSTON, ONTARIO calculation
+
+```text
 cost = (4.84*111.4 + 209.5*98.8)/100 = $120.20
 ```
-#### NEW BRUNSWICK, SAINT JOHN 
-```
+
+### NEW BRUNSWICK, SAINT JOHN calculation
+
+```text
 cost = (4.84*87.8 + 209.5*97.5)/100 = $95.74
 ```
+
 If you have localization factors for a place not in the costs_local_factors.csv file, you can simply add a new row and include the factors. Make sure that the province_state and city match what is in the .epw file and that you ensure you include the factors for each code prefix.
 
-## Custom Costing File Locations 
+## Custom Costing File Locations
 
-The default locations for the costs.csv and cost_local_faactors.csv are inculded in the default build_environtment.yml file when it is created When initially configuring the [build environment](configure.md). They appear as:
+The default locations for the `costs.csv` and `cost_local_factors.csv` are inculded in the default build_environtment.yml file when it is created When initially configuring the [build environment](../README.md#configuring-btap-batch). They appear as:
 
-```
+```yaml
 local_costing_path: resources\costing\costs.csv
 ```
 
 and
 
-```
+```yaml
 local_factors_path: resources\costing\costs_local_factors.csv
 ```
 
 Both paths are relative to where btap_batch is installed. If you want to include your own costs you can either modify the above files, or include the path to your own costing files containing the appropriate information in the correct format.
 
-Note: &nbsp;&nbsp;If you are an NRCan employee, please contact the BTAP team for how to use NRCan costing information.
+Note: If you are an NRCan employee, please contact the BTAP team for how to use NRCan costing information.

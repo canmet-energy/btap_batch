@@ -1,8 +1,10 @@
-## Elimination Analysis
+# Elimination Analysis
+
 BTAP allows you to quickly perform an elimination analysis. This will set various aspects of the building to effectively
  'zero' to examine the maximum saving theoretically possible. For example one simulation will set the roof insulation to a very large number
  to while keeping the rest of the building the same. This will show the maximum possible savings from roof insulation. We currents examine these
- measures as part of elimination.  Each of the following scenarios will be run separately. 
+ measures as part of elimination.  Each of the following scenarios will be run separately.
+
  ```json
 [
     [':electrical_loads_scale', '0.0'],
@@ -19,25 +21,15 @@ BTAP allows you to quickly perform an elimination analysis. This will set variou
 ]
 ```
 
-# 0. Download and Configure BTAP
-Before running btap_batch, ensure that you have 
-[downloaded btap_batch and installed/updated python requirements](download.md) and [configured](configure.md) 
-with the correct compute environment and branches.
+## 1. Configure Elimination Option
 
-Also ensure that you are in btap_batch folder. 
-
-Run all btap_batch commands with `uv run`, which automatically syncs the python dependencies.
-
-
-# 1. Configure Elimination Option
-
-The input.yml is a file in the project folder that contains the options for the selected analysis/algorithm type, the 
-options hourly outputs and the building characteristics that you wish to examine. 
+The input.yml is a file in the project folder that contains the options for the selected analysis/algorithm type, the
+options hourly outputs and the building characteristics that you wish to examine.
 
 To run this type of analysis,  set the ``:algorithm_type`` to 'elimination' in the input.yml file.
 
-**NOTE**: This analysis is different from all other analyses in the fact that the first item in each array of anything in 
-the ':options' values would make of the baseline for which the analysis is done. 
+**NOTE**: This analysis is different from all other analyses in the fact that the first item in each array of anything in
+the ':options' values would make of the baseline for which the analysis is done.
 
 ```yaml
 :algorithm_type: elimination # This will run a parametric analysis

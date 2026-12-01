@@ -1,26 +1,21 @@
-## Latin Hypercube Sampling (LHS)
-There are times that a sampling of the solution space is required to inform machine learning algorithms. BTAPBatch 
+# Latin Hypercube Sampling (LHS)
+
+There are times that a sampling of the solution space is required to inform machine learning algorithms. BTAPBatch
 supports the [Scipy implementation](https://scikit-optimize.github.io/stable/auto_examples/sampler/initial-sampling-method.html).
 
-# 0. Download and Configure BTAP
-Before running btap_batch, ensure that you have [downloaded btap_batch and installed/updated python requirements](download.md) and [configured](configure.md) with the correct compute environment and branches.
+## 1. Configure Sensitivity Options
 
-Also ensure that you are in btap_batch folder. 
-
-Run all btap_batch commands with `uv run`, which automatically syncs the python dependencies.
-
-# 1. Configure Sensitivity Options
-The input.yml is a file in the project folder that contains the options for the selected analysis/algorithm type, the 
-options hourly outputs and the building characteristics that you wish to examine. 
+The input.yml is a file in the project folder that contains the options for the selected analysis/algorithm type, the
+options hourly outputs and the building characteristics that you wish to examine.
 
 To run this type of analysis,  set the ``:algorithm_type`` to 'sample-lhs' in the input.yml file.
 The other parameters that must be set include:
 
 * ***algorithm_lhs_n_samples***: This is the number of simulations that will be preformed in the analysis
-* ***algorithm_lhs_type***: This should be set to classic.. However other options are available in the scikit 
-documentation listed above. 
-* ***algorithm_lhs_random_seed**: This is the random seed that will be used to drive the LHS random function. Change 
-this to another number to alter the output from the same run. 
+* ***algorithm_lhs_type***: This should be set to classic.. However other options are available in the scikit
+documentation listed above.
+* ***algorithm_lhs_random_seed**: This is the random seed that will be used to drive the LHS random function. Change
+this to another number to alter the output from the same run.
 * ***reference_run***: Set this to true to run the reference models and output comparitive results.
 
 ```yaml
