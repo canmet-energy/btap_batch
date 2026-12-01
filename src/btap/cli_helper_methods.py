@@ -548,10 +548,10 @@ def analysis(project_input_folder=None,
         raise Exception("Computer environment was not defined")
 
     reference_run = analysis_config[':reference_run']
-    # delete output from previous run if present locally
+    # delete output from previous run if present locally. Skipped for aws runs, which write no local output.
     project_folder = os.path.join(output_folder,analysis_config[':analysis_name'])
     # Check if folder exists
-    if os.path.isdir(project_folder):
+    if compute_environment != 'aws' and os.path.isdir(project_folder):
         # Remove old folder
         try:
             shutil.rmtree(project_folder)
