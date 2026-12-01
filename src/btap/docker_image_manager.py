@@ -43,10 +43,7 @@ class DockerImageManager:
 
     # Common
     def get_full_image_name(self):
-        if self.build_env_name is None:
-            return f"{self.get_build_env_name()}_{self.image_name}"
-        else:
-            return f"{self.get_build_env_name()}_{self.image_name}"
+        return f"{self.get_build_env_name()}_{self.image_name}"
 
 
     # Common

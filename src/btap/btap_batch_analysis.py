@@ -6,9 +6,9 @@ from src.btap.btap_parametric import BTAPParametric
 from icecream import ic
 import glob
 import pandas as pd
+from src.btap.common_paths import common_paths
 
 # Class to manage Sensitivity analysis
-
 class BTAPBatchAnalysis(BTAPParametric):
     def compute_scenarios(self):
         run_options_folder = os.path.join(common_paths.project_input_folder, 'run_options_folder')
