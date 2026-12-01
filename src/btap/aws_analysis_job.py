@@ -73,7 +73,7 @@ class AWSAnalysisJob():
             return self.job_wrapper(n=n + 1)
 
     def container_command(self):
-        command = ["/btap_batch/venv/bin/python3",
+        command = ["uv", "run", "--project", "/btap_batch", "--frozen", "--no-dev",
                    "/btap_batch/bin/btap_batch.py",
                    "run",
                    "--project_folder",

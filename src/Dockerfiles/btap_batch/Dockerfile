@@ -10,9 +10,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.16 /uv /uvx /bin/
 RUN echo "Cloning btap_batch"
 RUN git clone https://github.com/canmet-energy/btap_batch.git --depth 1 --branch ${BTAP_BATCH_BRANCH} --single-branch /btap_batch
 RUN cd /btap_batch && echo 'btap_batch revision' && git rev-parse --short HEAD
-# Keep the venv at /btap_batch/venv, which aws_analysis_job.py expects.
-ENV UV_PROJECT_ENVIRONMENT=/btap_batch/venv
-RUN cd /btap_batch && uv sync --frozen --no-dev
+# Installs dependencies into the image so jobs don't download them, and checks the CLI starts.
+RUN cd /btap_batch && uv run --frozen --no-dev bin/btap_batch.py --help
 
 # Install Docker-related packages by retrieving and signing the appropriate
 # package list.
