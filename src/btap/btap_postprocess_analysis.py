@@ -136,7 +136,7 @@ class PostProcessResults():
         # If files are on S3
         elif row['datapoint_output_url'].startswith('https://s3'):
             p = re.compile(
-                "https://s3\.console\.aws\.amazon\.com/s3/buckets/(\d*)\?region=(.*)&prefix=(.*)")
+                r"https://s3\.console\.aws\.amazon\.com/s3/buckets/(\d*)\?region=(.*)&prefix=(.*)")
             m = p.match(row['datapoint_output_url'])
             bucket = m.group(1)
             prefix = m.group(3)

@@ -133,7 +133,7 @@ class AWSBTAPJob(DockerBTAPJob):
         return f"{self.job_id}"
 
     def __job_wrapper(self, n=0):
-        if len(self.aws_job_name()) > 128 or not re.match('^[\w-]+$', self.aws_job_name()):
+        if len(self.aws_job_name()) > 128 or not re.match(r"^[\w-]+$", self.aws_job_name()):
             print("aws_job_name is either longer than 128 char or does not only contain alphanumeric or _ and _ charecters.")
             exit(1)
         try:

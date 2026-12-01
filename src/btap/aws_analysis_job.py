@@ -48,7 +48,7 @@ class AWSAnalysisJob():
         # ic(self.batch.job_def_name)
         # ic(self.container_command())
         batch_client = aws_credentials.batch_client
-        if len(self.aws_job_name()) > 128 or not re.match('^[\w-]+$', self.aws_job_name()):
+        if len(self.aws_job_name()) > 128 or not re.match(r"^[\w-]+$", self.aws_job_name()):
             print(f"aws_job_name:{self.aws_job_name()} is either longer than 128 char or does not only contain alphanumeric, _ and - charecters.")
             exit(1)
         try:
