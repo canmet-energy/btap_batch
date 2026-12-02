@@ -49,50 +49,52 @@ class AWSComputeEnvironment:
         self.__delete_compute_environment()
         self.__delete_launch_template()
 
-    def __delete_launch_template(self):
+    def __launch_template_exists(self):
         ec2 = aws_credentials.ec2_client
-        templates = ec2.describe_launch_templates()['LaunchTemplates']
-        if any(t['LaunchTemplateName'] == self.launch_template_name for t in templates):
+        try:
+            ec2.describe_launch_templates(LaunchTemplateNames=[self.launch_template_name])
+            return True
+        except ec2.exceptions.ClientError as error:
+            if error.response['Error']['Code'] == 'InvalidLaunchTemplateName.NotFoundException':
+                return False
+            raise
+
+    def __delete_launch_template(self):
+        if self.__launch_template_exists():
             message = f'Deleting Launch Template {self.launch_template_name}'
             print(message)
             logging.info(message)
-            ec2.delete_launch_template(LaunchTemplateName=self.launch_template_name)
+            aws_credentials.ec2_client.delete_launch_template(LaunchTemplateName=self.launch_template_name)
 
 
-    # Short method that creates a template to increase the disk size of the containers. Default 100GB.
+    # Creates the launch template that sets the instances' disk. A leftover one (e.g. from a failed build) is replaced
+    # so it matches the current settings.
     def __add_storage_space_launch_template(self, sizegb=INSTANCE_STORAGE_SIZE_GB):
         self.ec2 = aws_credentials.ec2_client
-
-        launch_template = self.ec2.describe_launch_templates()['LaunchTemplates']
-        if next((item for item in launch_template if item["LaunchTemplateName"] == self.launch_template_name),
-                None) == None:
-            message = f'Creating EC2 instance launch template using  with {sizegb} of space named {self.launch_template_name}'
-            logging.info(message)
-            print(message)
-            self.ec2.create_launch_template(
-                DryRun=False,
-                LaunchTemplateName=self.launch_template_name,
-                LaunchTemplateData={
-                    # This setup works for amazon linux 2.
-                    # https://aws.amazon.com/premiumsupport/knowledge-center/batch-ebs-volumes-launch-template/
-                    'BlockDeviceMappings': [
-                        {
-                            'DeviceName': '/dev/xvda',
-                            'Ebs': {
-                                'DeleteOnTermination': True,
-                                'Encrypted': False,
-                                'VolumeSize': sizegb,
-                                'VolumeType': AWS_VOLUME_TYPE,
-                                'Iops': IOPS_VALUE
-                            }
+        self.__delete_launch_template()
+        message = f'Creating EC2 instance launch template with {sizegb} GB of space named {self.launch_template_name}'
+        logging.info(message)
+        print(message)
+        self.ec2.create_launch_template(
+            DryRun=False,
+            LaunchTemplateName=self.launch_template_name,
+            LaunchTemplateData={
+                # This setup works for amazon linux 2.
+                # https://aws.amazon.com/premiumsupport/knowledge-center/batch-ebs-volumes-launch-template/
+                'BlockDeviceMappings': [
+                    {
+                        'DeviceName': '/dev/xvda',
+                        'Ebs': {
+                            'DeleteOnTermination': True,
+                            'Encrypted': False,
+                            'VolumeSize': sizegb,
+                            'VolumeType': AWS_VOLUME_TYPE,
+                            'Iops': IOPS_VALUE
                         }
-                    ]
-                }
-            )
-        else:
-            message = f"Launch Template {self.launch_template_name} already exists. Using existing."
-            logging.info(message)
-            print(message)
+                    }
+                ]
+            }
+        )
         return self.launch_template_name
 
     def __describe_compute_environments(self, compute_environment_name, n=0):
