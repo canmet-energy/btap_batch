@@ -107,7 +107,6 @@ class AWSBatch:
                                                             'image': self.image_manager.get_image_uri(),
                                                             'vcpus': unitVCpus,
                                                             'memory': unitMemory,
-                                                            'privileged': True,
                                                             'jobRoleArn': IAMBatchJobRole().arn()
                                                         })
 

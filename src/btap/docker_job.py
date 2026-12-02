@@ -99,6 +99,7 @@ class DockerBTAPJob:
         self.batch.image_manager.exec_in_container(
             container_id=self.batch.get_container().id,
             engine_command=self._container_command(),
+            log_path=f"{CONTAINER_OUTPUT_PATH}/{self.job_id}/btap_cli.log",
             run_options=self.run_options)
     def _enumerate_eplus_warnings(self, job_data=None):
         job_data['eplus_warnings'] = sum(

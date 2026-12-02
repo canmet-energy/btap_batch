@@ -2,7 +2,7 @@ import truststore
 truststore.inject_into_ssl()
 from src.btap.constants import WORKER_CONTAINER_MEMORY, WORKER_CONTAINER_VCPU
 from src.btap.constants import MANAGER_CONTAINER_VCPU, MANAGER_CONTAINER_MEMORY
-from src.btap.constants import MAX_AWS_VCPUS
+from src.btap.constants import MAX_AWS_VCPUS, AWS_BATCH_MANAGER_INSTANCE_TYPES
 from src.btap.constants import RSMEANS_CURRENT_YEAR
 from src.btap.aws_batch import AWSBatch
 from src.btap.aws_credentials import aws_credentials
@@ -418,7 +418,8 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
 
         # Create compute environment for analysis managers, which is a 10% of MAXVCPU
 
-        ace_manager.setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.05))
+        ace_manager.setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.05),
+                          instance_types=AWS_BATCH_MANAGER_INSTANCE_TYPES)
 
         # Build image for btap_batch manager
         if build_btap_batch:

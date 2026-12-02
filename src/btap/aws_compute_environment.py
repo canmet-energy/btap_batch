@@ -25,11 +25,12 @@ class AWSComputeEnvironment:
     def get_compute_environment_name(self):
         return self._compute_environment_name
 
-    def setup(self, maxvCpus=MAX_AWS_VCPUS):
+    def setup(self, maxvCpus=MAX_AWS_VCPUS, instance_types=AWS_BATCH_COMPUTE_INSTANCE_TYPES):
         # This method creates batch infrastructure for user.
         launch_template = self.__add_storage_space_launch_template()
         self.__create_compute_environment(launch_template=launch_template,
-                                          maxvCpus=maxvCpus)
+                                          maxvCpus=maxvCpus,
+                                          instanceTypes=instance_types)
 
     def tear_down(self):
         # This method creates batch infrastructure for user.
@@ -38,6 +39,16 @@ class AWSComputeEnvironment:
         print(message)
         logging.info(message)
         self.__delete_compute_environment()
+        self.__delete_launch_template()
+
+    def __delete_launch_template(self):
+        ec2 = aws_credentials.ec2_client
+        templates = ec2.describe_launch_templates()['LaunchTemplates']
+        if any(t['LaunchTemplateName'] == self.launch_template_name for t in templates):
+            message = f'Deleting Launch Template {self.launch_template_name}'
+            print(message)
+            logging.info(message)
+            ec2.delete_launch_template(LaunchTemplateName=self.launch_template_name)
 
 
     # Short method that creates a template to increase the disk size of the containers. Default 100GB.

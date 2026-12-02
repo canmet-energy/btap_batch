@@ -108,12 +108,13 @@ class DockerImageManager:
     def exec_in_container(self,
                           container_id=None,
                           engine_command=None,
+                          log_path=None,
                           run_options=None):
         run_options['docker_command'] = f"docker exec {container_id} {engine_command}"
         logging.info(f"Running: {run_options['docker_command']}")
         # Exec detached and poll, so long simulations don't hold an HTTP connection open against the client timeout.
         api = docker.from_env().api
-        exec_id = api.exec_create(container_id, engine_command)['Id']
+        exec_id = api.exec_create(container_id, ['/bin/bash', '-c', f"{engine_command} > {log_path} 2>&1"])['Id']
         api.exec_start(exec_id, detach=True)
         while True:
             info = api.exec_inspect(exec_id)

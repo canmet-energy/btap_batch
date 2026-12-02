@@ -8,18 +8,19 @@ MAX_AWS_VCPUS = 3000
 MIN_AWS_VCPUS = 0
 # Container allocated VCPU for AWS Batch
 WORKER_CONTAINER_VCPU = 1
-# Container allocated Memory (MB) for AWS Batch
-WORKER_CONTAINER_MEMORY = 8000
-# Container Storage (GB)
-INSTANCE_STORAGE_SIZE_GB = 4000
+# Container allocated Memory (MB) for AWS Batch. Hard limit; sized so one job per vCPU fits on 4 GiB/vCPU instances.
+WORKER_CONTAINER_MEMORY = 3800
+# Instance root volume size (GB). Holds the image and the writable layers of running/recently stopped containers.
+INSTANCE_STORAGE_SIZE_GB = 500
 # Container allocated VCPU for AWS Batch
-MANAGER_CONTAINER_VCPU = 32
-# Container allocated Memory (MB) for AWS Batch
-MANAGER_CONTAINER_MEMORY = 128000
+MANAGER_CONTAINER_VCPU = 2
+# Container allocated Memory (MB) for AWS Batch. Leaves room for ECS overhead on an m6i.large.
+MANAGER_CONTAINER_MEMORY = 7000
 
 # Volume Type
-AWS_VOLUME_TYPE = 'io2' # could be gp2,gp3,io1,io2
-IOPS_VALUE = 10000 #Only used for io2 volumes.
+AWS_VOLUME_TYPE = 'gp3'
+# gp3 baseline IOPS, included in the volume price.
+IOPS_VALUE = 3000
 
 
 
@@ -32,6 +33,8 @@ AWS_BATCH_COMPUTE_INSTANCE_TYPES = ['m6idn.32xlarge',
                                     'm6idn.16xlarge',
                                     'm5d.24xlarge',
                                     'm5d.16xlarge']
+# The analysis manager only needs a couple of vCPUs, so it gets small instances.
+AWS_BATCH_MANAGER_INSTANCE_TYPES = ['m6i']
 # Using the public Amazon Linux 2 AMI to make use of overlay disk storage. Has all aws goodies already installed,
 # makeing secure session manager possible, and has docker pre-installed.
 AWS_BATCH_DEFAULT_IMAGE = 'ami-0a06b44c462364156'
