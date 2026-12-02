@@ -80,6 +80,7 @@ def build(**kwargs):
     rsmeans_year = config.get('rsmeans_year', None)
     os_standards_org = config.get('os_standards_org', '')
     os_standards_branch = config['os_standards_branch']
+    os_standards_release = config.get('os_standards_release', '')
     openstudio_version = config['openstudio_version']
     btap_weather = config['btap_weather']
     weather_list = config['weather_list']
@@ -103,6 +104,7 @@ def build(**kwargs):
                                        weather_list=weather_list,
                                        os_standards_org=os_standards_org,
                                        os_standards_branch=os_standards_branch,
+                                       os_standards_release=os_standards_release,
                                        local_costing_path=local_costing_path,
                                        local_factors_path=local_factors_path,
                                        local_carbon_opaque_path=local_carbon_opaque_path,

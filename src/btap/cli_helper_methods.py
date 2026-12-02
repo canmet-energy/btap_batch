@@ -329,6 +329,7 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
                                        openstudio_version=None,
                                        os_standards_org=None,
                                        os_standards_branch=None,
+                                       os_standards_release='',
                                        build_btap_cli=None,
                                        build_btap_batch=None,
                                        btap_weather=None,
@@ -368,6 +369,7 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
         'RSMEANS_YEAR': rsmeans_year,
         'OS_STANDARDS_ORG': os_standards_org,
         'OS_STANDARDS_BRANCH': os_standards_branch,
+        'OS_STANDARDS_RELEASE': os_standards_release,
         'WEATHER_FILES': weather_locations,
         'LOCAL_COSTING_PATH': local_costing_path,  
         'LOCAL_FACTORS_PATH': local_factors_path,  
@@ -718,6 +720,10 @@ btap_batch_branch: main
 
 # Branch of openstudio-standards used in environment
 os_standards_branch: nrcan
+
+# Release tag of openstudio-standards (e.g. v0.8.7). If set, its source tarball is downloaded instead of cloning
+# os_standards_branch, which is faster and smaller.
+os_standards_release: ''
 
 # OpenStudio version used by analyses and built into the container environment. The E+ version used for simulations is determined by the OpenStudio version.
 openstudio_version: 3.11.0

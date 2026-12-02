@@ -3,6 +3,7 @@ FROM canmet/os_sdk_container:$OPENSTUDIO_VERSION
 
 ARG RSMEANS_YEAR=''
 ARG OS_STANDARDS_BRANCH='nrcan'
+ARG OS_STANDARDS_RELEASE=''
 ARG WEATHER_FILES=''
 ARG LOCAL_COSTING_PATH=''
 ARG LOCAL_FACTORS_PATH=''
@@ -17,13 +18,20 @@ LABEL author="Phylroy Lopez phylroy.lopez@canada.ca, Chris Kirney chris.kirney@n
 # Install openstudio-standards under the root folder.
 WORKDIR /
 
-# Clone openstudio-standards into the container
+# Get openstudio-standards from a release tarball if OS_STANDARDS_RELEASE is set, otherwise clone the branch.
 RUN echo "Creating Public CLI" \
-    && git clone https://github.com/${OS_STANDARDS_ORG}/openstudio-standards.git --depth 1 --branch ${OS_STANDARDS_BRANCH} --single-branch /openstudio-standards \
+    && if [ -n "$OS_STANDARDS_RELEASE" ] ; then \
+         mkdir /openstudio-standards \
+         && wget -qO- https://github.com/${OS_STANDARDS_ORG}/openstudio-standards/archive/refs/tags/${OS_STANDARDS_RELEASE}.tar.gz \
+            | tar -xz --strip-components=1 -C /openstudio-standards \
+         && echo "standards release ${OS_STANDARDS_RELEASE}" ; \
+       else \
+         git clone https://github.com/${OS_STANDARDS_ORG}/openstudio-standards.git --depth 1 --branch ${OS_STANDARDS_BRANCH} --single-branch /openstudio-standards \
+         && echo 'standards revision' \
+         && git -C /openstudio-standards rev-parse --short HEAD ; \
+       fi \
     && cd /openstudio-standards \
-    && bundle install \
-    && echo 'standards revision' \
-    && git rev-parse --short HEAD;
+    && bundle install
 
 WORKDIR /
 

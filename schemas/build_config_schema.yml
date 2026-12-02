@@ -27,6 +27,13 @@ properties:
     type: string
     default: nrcan
 
+  os_standards_release:
+    description: "Release tag of the Openstudio-standards repository (e.g. 'v0.8.7'). If set, the release's source tarball is
+    downloaded instead of cloning os_standards_branch, which is faster and smaller. os_standards_branch is then ignored. You can review available releases
+    [here](https://github.com/NatLabRockies/openstudio-standards/releases)"
+    type: string
+    default: ''
+
   openstudio_version:
     description: "Valid version of the OpenStudio SDK to build with."
     type: string
