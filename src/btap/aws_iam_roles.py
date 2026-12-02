@@ -1,9 +1,10 @@
 import logging
 import json
 from src.btap.aws_credentials import aws_credentials
-from src.btap.common_paths import common_paths
+from src.btap.constants import SHARED_RESOURCE_PREFIX
 
 class IAMRoles():
+    # build_env_name is only set to address legacy per-build-environment roles; otherwise the shared role is used.
     def __init__(self, build_env_name = None):
         self.path = '/service-role/'
         self.role_name = ""
@@ -20,10 +21,24 @@ class IAMRoles():
         return role.arn
 
     def full_role_name(self):
-        if self.build_env_name is None:
-            return f"{common_paths.get_build_env_name().replace('.', '-')}-{self.role_name}"
-        else:
-            return f"{self.build_env_name.replace('.', '-')}-{self.role_name}"
+        prefix = SHARED_RESOURCE_PREFIX if self.build_env_name is None else self.build_env_name
+        return f"{prefix.replace('.', '-')}-{self.role_name}"
+
+    def exists(self):
+        iam = aws_credentials.iam_client
+        try:
+            iam.get_role(RoleName=self.full_role_name())
+            return True
+        except iam.exceptions.NoSuchEntityException:
+            return False
+
+    # Returns True if the role had to be created.
+    def ensure(self):
+        if self.exists():
+            logging.info(f'iam_role {self.full_role_name()} already exists. Using existing.')
+            return False
+        self.create_role()
+        return True
 
     def create_role(self):
         # delete if it already exists.

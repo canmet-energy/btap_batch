@@ -6,27 +6,35 @@ from src.btap.constants import AWS_BATCH_DEFAULT_IMAGE
 from src.btap.constants import INSTANCE_STORAGE_SIZE_GB
 from src.btap.constants import AWS_VOLUME_TYPE
 from src.btap.constants import IOPS_VALUE
+from src.btap.constants import SHARED_RESOURCE_PREFIX
 import time
 import logging
 from random import random
 from src.btap.aws_iam_roles import IAMBatchServiceRole
 from src.btap.aws_ec2_info import AWS_EC2Info
-from src.btap.common_paths import common_paths
 from src.btap.aws_credentials import aws_credentials
 
 
 class AWSComputeEnvironment:
+    # build_env_name is only set to address legacy per-build-environment compute environments.
     def __init__(self, build_env_name = None, name =''):
-        if build_env_name is None:
-            build_env_name = common_paths.get_build_env_name().replace('.', '_')
-        self._compute_environment_name = f"{build_env_name}_{name}_compute_environment"
-        self.launch_template_name = f'{build_env_name}_{name}_storage_template'
+        prefix = SHARED_RESOURCE_PREFIX if build_env_name is None else build_env_name.replace('.', '_')
+        self._compute_environment_name = f"{prefix}_{name}_compute_environment"
+        self.launch_template_name = f'{prefix}_{name}_storage_template'
 
     def get_compute_environment_name(self):
         return self._compute_environment_name
 
+    def exists(self):
+        return len(self.__describe_compute_environments(self._compute_environment_name)['computeEnvironments']) != 0
+
+    # Creates the compute environment if it does not exist. An existing one is left untouched.
     def setup(self, maxvCpus=MAX_AWS_VCPUS, instance_types=AWS_BATCH_COMPUTE_INSTANCE_TYPES):
-        # This method creates batch infrastructure for user.
+        if self.exists():
+            message = f'Compute Environment {self._compute_environment_name} already exists. Using existing.'
+            logging.info(message)
+            print(message)
+            return
         launch_template = self.__add_storage_space_launch_template()
         self.__create_compute_environment(launch_template=launch_template,
                                           maxvCpus=maxvCpus,

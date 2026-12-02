@@ -6,31 +6,43 @@ from src.btap.aws_iam_roles import IAMBatchJobRole
 from src.btap.aws_job import AWSBTAPJob
 from src.btap.aws_analysis_job import AWSAnalysisJob
 from src.btap.common_paths import common_paths
+from src.btap.constants import SHARED_RESOURCE_PREFIX
+
+
+ACTIVE_JOB_STATUSES = ["SUBMITTED", "PENDING", "RUNNABLE", "STARTING", "RUNNING"]
 
 
 class AWSBatch:
 
+    # The job queue is shared by all build environments (unless queue_prefix is set to address a legacy
+    # per-build-environment queue). Job definitions are per build environment since they reference its image.
     def __init__(self,
                  build_env_name = None,
                  image_manager=None,
-                 compute_environment=None
+                 compute_environment=None,
+                 queue_prefix=SHARED_RESOURCE_PREFIX
                  ):
         self.build_env_name = build_env_name
         self.image_manager = image_manager
-        self.compute_environment_name = compute_environment.get_compute_environment_name()
-        self.launch_template_name = f'{self._build_env_name()}_storage_template'
-        self.job_queue_name = f'{self._build_env_name()}_{image_manager.image_name}_job_queue'
+        if compute_environment is None:
+            self.compute_environment_name = f'{queue_prefix}_{image_manager.image_name}_compute_environment'
+        else:
+            self.compute_environment_name = compute_environment.get_compute_environment_name()
+        self.job_queue_name = f'{queue_prefix}_{image_manager.image_name}_job_queue'
         self.job_def_name = f'{self._build_env_name()}_{image_manager.image_name}_job_def'
 
 
     def setup(self, container_vcpu = None, container_memory = None):
-        self.__create_job_queue()
+        if len(self.__describe_job_queues(self.job_queue_name)['jobQueues']) == 0:
+            self.__create_job_queue()
+        else:
+            logging.info(f'Job Queue {self.job_queue_name} already exists. Using existing.')
         self.__register_job_definition(unitVCpus=container_vcpu,
                                        unitMemory=container_memory)
 
     def tear_down(self):
-        self.__deregister_job_definition()
-        self.__delete_job_queue()
+        self.deregister_job_definitions()
+        self.delete_job_queue()
 
     def _build_env_name(self):
         if self.build_env_name is None:
@@ -110,29 +122,29 @@ class AWSBatch:
                                                             'jobRoleArn': IAMBatchJobRole().arn()
                                                         })
 
+        # Only the newest revision is needed. Running jobs are not affected by deregistering older ones.
+        for job_def in self.__active_job_definitions():
+            if job_def['jobDefinitionArn'] != response['jobDefinitionArn']:
+                batch_client.deregister_job_definition(jobDefinition=job_def['jobDefinitionArn'])
+
         return response
 
+    def __active_job_definitions(self):
+        paginator = aws_credentials.batch_client.get_paginator('describe_job_definitions')
+        job_defs = []
+        for page in paginator.paginate(jobDefinitionName=self.job_def_name, status='ACTIVE'):
+            job_defs.extend(page['jobDefinitions'])
+        return job_defs
 
-
-    def __deregister_job_definition(self):
+    def deregister_job_definitions(self):
         batch_client = aws_credentials.batch_client
-
-        describe = batch_client.describe_job_definitions(jobDefinitionName=self.job_def_name)
-        if len(describe['jobDefinitions']) != 0:
-
-            message = f'Disable Job Definition {self.job_def_name}'
+        for job_def in self.__active_job_definitions():
+            message = f"Deregistering Job Definition {job_def['jobDefinitionName']}:{job_def['revision']}"
             print(message)
             logging.info(message)
-            # https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/batch.html#Batch.Client.describe_job_definitions
-            describe = batch_client.describe_job_definitions(jobDefinitionName=self.job_def_name)
-            # See https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/batch.html#Batch.Client.deregister_job_definition
-            response = batch_client.deregister_job_definition(
-                jobDefinition=describe['jobDefinitions'][0]['jobDefinitionArn'])
-            return response
-        return True
+            batch_client.deregister_job_definition(jobDefinition=job_def['jobDefinitionArn'])
 
-
-    def __delete_job_queue(self):
+    def delete_job_queue(self):
 
         describe = self.__describe_job_queues(self.job_queue_name)
         if len(describe['jobQueues']) != 0:
@@ -188,37 +200,18 @@ class AWSBatch:
 
 
 
-    def get_active_jobs(self):
-
-        # Connect to AWS Batch
-        client = aws_credentials.batch_client
-
+    # Jobs of this build environment only, since the job queue is shared.
+    def get_jobs(self, statuses=ACTIVE_JOB_STATUSES):
+        paginator = aws_credentials.batch_client.get_paginator('list_jobs')
         jobs = []
-            # Make into a list
-        job_status = ["SUBMITTED", "PENDING", "RUNNABLE",
-                      "STARTING", "RUNNING"]
-        for js in job_status:
-            r = client.list_jobs(
-                jobQueue=self.job_queue_name,
-                jobStatus=js
-            )
-            jobs.extend(r["jobSummaryList"])
-            while r.get("nextToken") is not None:
-                r = client.list_jobs(
-                    jobQueue=self.job_queue_name,
-                    jobStatus=js,
-                    nextToken=r["nextToken"]
-                )
-                jobs.extend(r["jobSummaryList"])
+        # With filters, list_jobs ignores jobStatus and returns jobs of every status.
+        for page in paginator.paginate(jobQueue=self.job_queue_name,
+                                       filters=[{'name': 'JOB_DEFINITION', 'values': [self.job_def_name]}]):
+            jobs.extend(j for j in page['jobSummaryList'] if j['status'] in statuses)
+        return jobs
 
-        # Subset to jobs with a given status
-        jobs = [
-            j for j in jobs if j["status"] in job_status
-        ]
-
-        # print("Number of jobs to clear from {}: {:,}".format(
-        #     self.job_queue_name, len(jobs)
-        # ))
+    def get_active_jobs(self):
+        jobs = self.get_jobs()
         if len(jobs) == 0:
             return None
         return jobs

@@ -11,6 +11,8 @@ import subprocess
 class DockerImageManager:
 
     def get_build_env_name(self):
+        if self.build_env_name is not None:
+            return self.build_env_name.replace('.', '_')
         return common_paths.get_build_env_name()
 
     def __init__(self,

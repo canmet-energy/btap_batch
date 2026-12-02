@@ -217,13 +217,21 @@ def aws_kill(**kwargs):
     terminate_aws_analyses()
 
 @btap.command(
-    help="This delete all resources on aws for the given build_env_name")
+    help="This deletes the job definitions and images on aws for the given build_env_name. With --shared, it instead "
+         "deletes the aws resources shared by all build environments (queues, compute environments, roles, image "
+         "repositories).")
 @click.option('--build_config_path', '-c', default=os.path.join(CONFIG_FOLDER, 'build_config.yml'),
               help=f'location of Location of build_config.yml file.  Default location is {CONFIG_FOLDER}')
 @click.option('--build_env_name', '-n',  help='name of aws build_environment to delete, if not set, it will use the '
                                               'build_env_name in your build_cofig.yml file', default='none')
+@click.option('--shared', is_flag=True,
+              help='Delete the shared aws resources, including every build environment\'s images. Refuses if jobs are active.')
 def aws_rm_build(**kwargs):
-    from src.btap.cli_helper_methods import delete_aws_build_env, load_config
+    from src.btap.cli_helper_methods import delete_aws_build_env, delete_aws_shared_infrastructure, load_config
+    if kwargs['shared']:
+        click.confirm('This deletes the aws resources and images used by ALL build environments. Continue?', abort=True)
+        delete_aws_shared_infrastructure()
+        return
     if kwargs['build_env_name'] == 'none':
         config = load_config(build_config_path=kwargs["build_config_path"])
         name = config['build_env_name']

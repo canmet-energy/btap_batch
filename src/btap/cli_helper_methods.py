@@ -4,7 +4,7 @@ from src.btap.constants import WORKER_CONTAINER_MEMORY, WORKER_CONTAINER_VCPU
 from src.btap.constants import MANAGER_CONTAINER_VCPU, MANAGER_CONTAINER_MEMORY
 from src.btap.constants import MAX_AWS_VCPUS, AWS_BATCH_MANAGER_INSTANCE_TYPES
 from src.btap.constants import RSMEANS_CURRENT_YEAR
-from src.btap.aws_batch import AWSBatch
+from src.btap.aws_batch import AWSBatch, ACTIVE_JOB_STATUSES
 from src.btap.aws_credentials import aws_credentials
 from src.btap.aws_compute_environment import AWSComputeEnvironment
 from src.btap.aws_image_manager import AWSImageManager
@@ -384,21 +384,10 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
 
     if compute_environment in ['local_managed_aws_workers', 'aws']:
         aws_credentials.set_credentials()
-        delete_aws_build_env(os.environ['BUILD_ENV_NAME'])
+        ensure_shared_aws_infrastructure()
 
-        # # Create new
-        ace_worker = AWSComputeEnvironment(name='btap_cli')
-        ace_manager = AWSComputeEnvironment(name='btap_batch')
         image_worker = AWSImageManager(image_name='btap_cli')
-        image_manager = AWSImageManager(image_name='btap_batch', compute_environment=ace_worker)
-        IAMBatchJobRole().create_role()
-        IAMCodeBuildRole().create_role()
-        IAMBatchServiceRole().create_role()
-        time.sleep(30)  # Give a few seconds for role to apply.
-
-        # Create Compute Environment for workers
-        ace_worker = AWSComputeEnvironment(name='btap_cli')
-        ace_worker.setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.95))
+        image_manager = AWSImageManager(image_name='btap_batch')
 
         if build_btap_cli:
             print('Building btap_cli on aws..')
@@ -411,27 +400,17 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
         clean_up_local_database_file(local_carbon_frame_path)
 
 
-        # Create Job description and queues for workers.
-        batch_cli = AWSBatch(image_manager=image_worker,
-                             compute_environment=ace_worker
-                             )
+        # Register this build environment's job definitions on the shared job queues.
+        batch_cli = AWSBatch(image_manager=image_worker)
         batch_cli.setup(container_vcpu=WORKER_CONTAINER_VCPU,
                         container_memory=WORKER_CONTAINER_MEMORY)
-
-        # Create compute environment for analysis managers, which is a 10% of MAXVCPU
-
-        ace_manager.setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.05),
-                          instance_types=AWS_BATCH_MANAGER_INSTANCE_TYPES)
 
         # Build image for btap_batch manager
         if build_btap_batch:
             print('Building AWS batch manager image')
             image_manager.build_image(build_args=build_args_btap_batch)
 
-        # Create Job description and queues for analysis manager.
-        batch_manager = AWSBatch(image_manager=image_manager,
-                                 compute_environment=ace_manager
-                                 )
+        batch_manager = AWSBatch(image_manager=image_manager)
         batch_manager.setup(container_vcpu=MANAGER_CONTAINER_VCPU,
                             container_memory=MANAGER_CONTAINER_MEMORY)
 
@@ -456,29 +435,51 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
         clean_up_local_database_file(local_carbon_frame_path)
 
 
+# Creates the AWS resources shared by all build environments if they don't exist yet. Existing ones are left as is.
+def ensure_shared_aws_infrastructure():
+    roles_created = [role.ensure() for role in (IAMBatchJobRole(), IAMCodeBuildRole(), IAMBatchServiceRole())]
+    if any(roles_created):
+        time.sleep(30)  # Give new roles time to propagate before they are used.
+    AWSComputeEnvironment(name='btap_cli').setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.95))
+    AWSComputeEnvironment(name='btap_batch').setup(maxvCpus=math.floor(MAX_AWS_VCPUS * 0.05),
+                                                   instance_types=AWS_BATCH_MANAGER_INSTANCE_TYPES)
+
+
+# Removes a build environment's job definitions and images, plus any resources it owned before they were shared.
 def delete_aws_build_env(build_env_name = None):
     os.environ['BUILD_ENV_NAME'] = build_env_name
-    # Tear down
-    ace_worker = AWSComputeEnvironment(build_env_name=build_env_name, name='btap_cli')
-    ace_manager = AWSComputeEnvironment(build_env_name=build_env_name,name='btap_batch')
-    image_worker = AWSImageManager(build_env_name=build_env_name, image_name='btap_cli')
-    image_manager = AWSImageManager(build_env_name=build_env_name, image_name='btap_batch', compute_environment=ace_worker)
-    # tear down aws_btap_cli batch framework.
-    batch_cli = AWSBatch(build_env_name=build_env_name, image_manager=image_worker, compute_environment=ace_worker)
-    batch_cli.tear_down()
-    # tear down aws_btap_batch batch framework.
-    batch_manager = AWSBatch(build_env_name=build_env_name, image_manager=image_manager, compute_environment=ace_manager)
-    batch_manager.tear_down()
-    # tear down compute resources.
-    ace_worker.tear_down()
-    ace_manager.tear_down()
-    # Delete user role permissions.
+    for image_name in ['btap_cli', 'btap_batch']:
+        image = AWSImageManager(build_env_name=build_env_name, image_name=image_name)
+        AWSBatch(build_env_name=build_env_name, image_manager=image).deregister_job_definitions()
+        image.delete_image()
+
+        # Legacy per-build-environment resources.
+        AWSBatch(build_env_name=build_env_name, image_manager=image, queue_prefix=build_env_name.replace('.', '_')).delete_job_queue()
+        AWSComputeEnvironment(build_env_name=build_env_name, name=image_name).tear_down()
+        image.delete_legacy_repository()
     IAMBatchJobRole(build_env_name=build_env_name).delete()
     IAMCodeBuildRole(build_env_name=build_env_name).delete()
     IAMBatchServiceRole(build_env_name=build_env_name).delete()
-    # Delete repositories/images from AWS
-    image_manager.delete_image()
-    image_worker.delete_image()
+
+
+# Removes the resources shared by all build environments, including every build environment's images.
+def delete_aws_shared_infrastructure():
+    client = aws_credentials.batch_client
+    for image_name in ['btap_cli', 'btap_batch']:
+        queue = AWSBatch(build_env_name='shared', image_manager=AWSImageManager(build_env_name='shared', image_name=image_name))
+        if client.describe_job_queues(jobQueues=[queue.job_queue_name])['jobQueues']:
+            for status in ACTIVE_JOB_STATUSES:
+                if client.list_jobs(jobQueue=queue.job_queue_name, jobStatus=status)['jobSummaryList']:
+                    print(f"Jobs are still active on {queue.job_queue_name}. Not deleting shared infrastructure.")
+                    exit(1)
+    for image_name in ['btap_cli', 'btap_batch']:
+        image = AWSImageManager(build_env_name='shared', image_name=image_name)
+        AWSBatch(build_env_name='shared', image_manager=image).delete_job_queue()
+        AWSComputeEnvironment(name=image_name).tear_down()
+        image.delete_shared_resources()
+    IAMBatchJobRole().delete()
+    IAMCodeBuildRole().delete()
+    IAMBatchServiceRole().delete()
 
 
 
@@ -660,48 +661,20 @@ def analysis(project_input_folder=None,
                              project_input_folder=analysis_input_folder)
 
         # Gets an AWSAnalysisJob from AWSBatch
-        batch = AWSBatch(image_manager=AWSImageManager(image_name='btap_batch'),
-                         compute_environment=AWSComputeEnvironment(name='btap_batch')
-                         )
+        batch = AWSBatch(image_manager=AWSImageManager(image_name='btap_batch'))
         # Submit analysis job to aws.
         job = batch.create_job(job_id=analysis_name, reference_run=reference_run)
         return job.submit_job()
 
 
+# Terminates this build environment's analyses and simulations. Other build environments' jobs are not affected.
 def terminate_aws_analyses():
-    # Gets an AWSBatch analyses object.
-    ace = AWSComputeEnvironment(name='btap_batch')
-    analysis_queue = AWSBatch(image_manager=AWSImageManager(image_name='btap_batch'),
-                              compute_environment=ace
-                              )
-    analysis_queue.clear_queue()
-
-    ace = AWSComputeEnvironment(name='btap_cli')
-    batch_cli = AWSBatch(image_manager=AWSImageManager(image_name='btap_cli'), compute_environment=ace)
-    batch_cli.clear_queue()
+    for image_name in ['btap_batch', 'btap_cli']:
+        AWSBatch(image_manager=AWSImageManager(image_name=image_name)).clear_queue()
 
 
 def get_number_of_failures(job_queue_name='btap_cli'):
-    # Gets an AWSBatch analyses object.
-    analysis_queue = AWSBatch(image_manager=AWSImageManager(image_name=job_queue_name),
-                              compute_environment=AWSComputeEnvironment(name=job_queue_name)
-                              )
-    # Connect to AWS Batch
-    client = aws_credentials.batch_client
-
-    # Initialize the object count
-    object_count = 0
-
-    # Use the list_objects_v2 API to retrieve the objects in the folder
-    paginator = client.get_paginator('list_jobs')
-    response_iterator = paginator.paginate( jobQueue=analysis_queue.job_queue_name,
-                                            jobStatus='FAILED')
-
-    # Iterate through the paginated responses
-    for response in response_iterator:
-        if 'jobSummaryList' in response:
-            object_count += len(response['jobSummaryList'])
-    return object_count
+    return len(AWSBatch(image_manager=AWSImageManager(image_name=job_queue_name)).get_jobs(statuses=['FAILED']))
 
 def generate_build_config(build_config_path = None):
 

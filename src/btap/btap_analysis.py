@@ -12,7 +12,6 @@ from src.btap.docker_image_manager import DockerImageManager
 from src.btap.aws_image_manager import AWSImageManager
 from src.btap.aws_credentials import aws_credentials
 from src.btap.common_paths import common_paths
-from src.btap.aws_compute_environment import AWSComputeEnvironment
 from src.btap.common_paths  import SCHEMA_FOLDER
 import jsonschema
 
@@ -78,8 +77,7 @@ class BTAPAnalysis():
         elif self.compute_environment == 'local_managed_aws_workers':
             print(f"running on {self.compute_environment}")
 
-            self.image_manager = AWSImageManager(image_name=self.image_name,
-                                                 compute_environment=AWSComputeEnvironment())
+            self.image_manager = AWSImageManager(image_name=self.image_name)
         else:
             logging.error(f"Unknown image {self.image_name}")
             exit(1)

@@ -1,5 +1,8 @@
 import os
 
+# Prefix of AWS resources shared by all build environments (IAM roles, compute environments, job queues, ...).
+SHARED_RESOURCE_PREFIX = 'btap_batch'
+
 # Maximum simulataneous simulations per analyses
 MAX_SIMULATIONS_PER_ANALYSIS = 500
 # Maximum AWS CPUS that AWS will allocate for the compute Environment.

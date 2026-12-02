@@ -50,17 +50,18 @@ PS C:\Users\plopez\PycharmProjects\btap_batch> uv run bin/btap_batch.py run -p .
 Using build_env_name from build_config.yml: plopez
 Deleting old files in S3 folder plopez\optimization_example/
 Deleting...plopez\optimization_example/ from bucket 834599497928 on S3
-Submitted optimization_example to aws job queue plopez_btap_batch_job_queue
+Submitted optimization_example to aws job queue btap_btap_batch_job_queue
 
 ```
 
 You can see the progress of the analyses and simulations on AWS batch. Since you can send multiple analyses to aws
-simulatneously. You will see two queues with your build_env_name prefixed.
+simulatneously. There are two job queues, shared by all build environments.
 
-One will be the analysis queue. It is called ``<build_env_name>btap_batch``. The other queue will just run the simulations
-themselves. This queue is call ``<build_env_name>btap_cli``.
+One will be the analysis queue. It is called ``btap_btap_batch_job_queue``. The other queue will just run the simulations
+themselves. This queue is called ``btap_btap_cli_job_queue``. Your jobs use the job definitions prefixed with your
+build_env_name (e.g. ``plopez_btap_cli_job_def``), which you can filter by in the AWS Batch console.
 
-In this example the build_env name was **plopez** and it produces these queues you can observe the analyses progress.
+In this example the build_env name was **plopez**.
 
 ![image info](images/btap_batch_queue.png)
 
