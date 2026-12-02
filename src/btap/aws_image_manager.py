@@ -1,5 +1,5 @@
 from src.btap.aws_credentials import aws_credentials
-from src.btap.constants import MAX_AWS_VCPUS, MAX_SIMULATIONS_PER_ANALYSIS, SHARED_RESOURCE_PREFIX
+from src.btap.constants import MAX_AWS_VCPUS, MAX_SIMULATIONS_PER_ANALYSIS, SHARED_RESOURCE_NAMES
 from src.btap.docker_image_manager import DockerImageManager
 from src.btap.aws_s3 import S3
 from src.btap.aws_iam_roles import IAMCodeBuildRole
@@ -45,7 +45,7 @@ class AWSImageManager(DockerImageManager):
         return self.image_name
 
     def _codebuild_project_name(self):
-        return f"{SHARED_RESOURCE_PREFIX}_{self.image_name}_image_build"
+        return f"{self.image_name}_image_build"
 
     def _get_image_build_args(self):
         build_args = super()._get_image_build_args()
@@ -219,8 +219,10 @@ class AWSImageManager(DockerImageManager):
             logging.info(message)
             print(message)
 
+    # Only used for simulations (btap_cli image) by analyses managed with local_managed_aws_workers.
     def get_batch(self):
         return AWSBatch(image_manager=self,
+                        name=SHARED_RESOURCE_NAMES[0],
                         compute_environment=self.compute_environment
                         )
 

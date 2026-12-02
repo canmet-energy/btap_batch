@@ -2,6 +2,8 @@ import os
 
 # Prefix of AWS resources shared by all build environments (IAM roles, compute environments, job queues, ...).
 SHARED_RESOURCE_PREFIX = 'btap_batch'
+# Shared compute environments / job queues: simulation workers (btap_cli image) and analysis managers (btap_batch image).
+SHARED_RESOURCE_NAMES = ["cli", "manager"]
 
 # Maximum simulataneous simulations per analyses
 MAX_SIMULATIONS_PER_ANALYSIS = 500

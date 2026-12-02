@@ -16,19 +16,21 @@ class AWSBatch:
 
     # The job queue is shared by all build environments (unless queue_prefix is set to address a legacy
     # per-build-environment queue). Job definitions are per build environment since they reference its image.
+    # name is one of SHARED_RESOURCE_NAMES, or the image name for a legacy per-build-environment queue.
     def __init__(self,
                  build_env_name = None,
                  image_manager=None,
+                 name=None,
                  compute_environment=None,
                  queue_prefix=SHARED_RESOURCE_PREFIX
                  ):
         self.build_env_name = build_env_name
         self.image_manager = image_manager
         if compute_environment is None:
-            self.compute_environment_name = f'{queue_prefix}_{image_manager.image_name}_compute_environment'
+            self.compute_environment_name = f'{queue_prefix}_{name}_compute_environment'
         else:
             self.compute_environment_name = compute_environment.get_compute_environment_name()
-        self.job_queue_name = f'{queue_prefix}_{image_manager.image_name}_job_queue'
+        self.job_queue_name = f'{queue_prefix}_{name}_job_queue'
         self.job_def_name = f'{self._build_env_name()}_{image_manager.image_name}_job_def'
 
 

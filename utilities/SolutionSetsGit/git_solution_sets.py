@@ -84,8 +84,8 @@ def git_solution_sets():
     ]
 
     if build_config['compute_environment'] != 'local':
-        print(f"Current Analysis Failures: {get_number_of_failures(job_queue_name='btap_batch')}")
-        print(f"Current Worker Failures: {get_number_of_failures(job_queue_name='btap_cli')}")
+        print(f"Current Analysis Failures: {get_number_of_failures(name='manager')}")
+        print(f"Current Worker Failures: {get_number_of_failures(name='cli')}")
 
 
     HOURLY_OUTPUT_METERS = [
