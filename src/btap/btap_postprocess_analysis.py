@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import shutil
 import re
 from src.btap.aws_credentials import aws_credentials
-from src.btap.aws_dynamodb import AWSResultsTable
 from src.btap.aws_s3 import S3
 from src.btap.constants import BASELINE_RESULTS
 
@@ -74,8 +73,6 @@ class PostProcessResults():
                                    'hourly.csv',
                                    'run_dir/run/eplusout.sql'])
         self.save_excel_output()
-        if self.compute_environment == 'local_managed_aws_workers':
-            self.save_dynamodb()
         self.operation_on_hourly_output()
         return self.btap_data_df
 
@@ -182,9 +179,6 @@ class PostProcessResults():
             else:
                 message = 'No simulations completed.'
                 logging.error(message)
-
-    def save_dynamodb(self):
-        AWSResultsTable().save_results(dataframe=self.btap_data_df)
 
 
 

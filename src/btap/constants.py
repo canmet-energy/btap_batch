@@ -5,8 +5,6 @@ SHARED_RESOURCE_PREFIX = 'btap_batch'
 # Shared compute environments / job queues: simulation workers (btap_cli image) and analysis managers (btap_batch image).
 SHARED_RESOURCE_NAMES = ["cli", "manager"]
 
-# Maximum simulataneous simulations per analyses
-MAX_SIMULATIONS_PER_ANALYSIS = 500
 # Maximum AWS CPUS that AWS will allocate for the compute Environment.
 MAX_AWS_VCPUS = 3000
 # Minimum number of CPU should be set to zero.

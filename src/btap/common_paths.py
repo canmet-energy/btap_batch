@@ -132,14 +132,13 @@ class CommonPaths():
     def s3_analysis_results_folder(self):
         return os.path.join(self.s3_analysis_name_folder(), 'results').replace('\\', '/')
 
-    # /BUILD_ENV_NAME/analysis_name/analysis_type/job_id
-    def s3_datapoint_input_folder(self, job_id=None):
-        s3_input_folder = os.path.join(self.s3_algorithm_folder()).replace('\\', '/')
-        return os.path.join(s3_input_folder, 'run', job_id).replace('\\', '/')
-
     # /BUILD_ENV_NAME/analysis_name/algorithm_type/run/job_id
     def s3_datapoint_output_folder(self, job_id=None):
         return os.path.join(self.s3_output_folder(),'run', job_id).replace('\\', '/')
+
+    # /BUILD_ENV_NAME/analysis_name/algorithm_type/input/array_name. Holds one input folder per array index.
+    def s3_array_input_folder(self, array_name=None):
+        return os.path.join(self.s3_algorithm_folder(), 'input', array_name).replace('\\', '/')
 
     # /BUILD_ENV_NAME/analysis_name/results/output.xlsx
     def s3_analysis_excel_output_path(self):
@@ -149,12 +148,6 @@ class CommonPaths():
     def s3_btap_batch_container_input_path(self):
         bucket = AWS_BUCKET
         return f"s3://{bucket}/{self.s3_analysis_name_folder()}".replace('\\', '/')
-
-
-    # s3://bucket//BUILD_ENV_NAME/analysis_name/algorithm_type/job_id
-    def s3_btap_cli_container_input_path(self, job_id=None):
-        bucket = AWS_BUCKET
-        return f"s3://{bucket}/{self.s3_datapoint_input_folder(job_id=job_id)}".replace('\\', '/')
 
     #s3://bucket//BUILD_ENV_NAME/analysis_name/algorithm_type/run
     def s3_btap_cli_container_output_path(self):

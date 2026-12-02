@@ -50,19 +50,12 @@ def build(**kwargs):
     """
 
 
-    It will create an aws compute resource, an aws job description, a btap job queue and an analysis job queue..
+    On aws, it creates the compute environments, job queues and roles shared by all build environments if they don't
+    exist yet, builds your btap_cli and btap_batch images on the Amazon Container Registry (tagged with your
+    build_env_name) and registers your job definitions.
 
-    Similarly to local, it will create btap_cli image, but on the Amazon Container Registery. It will also build
-    the btap_batch image to run the analysis completely remotely.
-
-    It will also create a dynamodb table to store results and status of running submitted analysis jobs and btap_cli
-    jobs.
-
-    The reason for all components of aws to have your username as a suffix ensures that your setting will not effect
-    others on a federated account, which is the type of account the government of canada uses.
-
-    Subsequent executions of this command will tear down and rebuild the configuration based on the latest branches
-    that you have selected or chosen to default.
+    Subsequent executions of this command rebuild your images and job definitions based on the latest branches that
+    you have selected or chosen to default. The shared resources are left as is.
 
     Examples:
 

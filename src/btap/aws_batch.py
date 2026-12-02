@@ -3,7 +3,7 @@ import logging
 from random import random
 from src.btap.aws_credentials import aws_credentials
 from src.btap.aws_iam_roles import IAMBatchJobRole
-from src.btap.aws_job import AWSBTAPJob
+from src.btap.aws_job import AWSBTAPArrayJob
 from src.btap.aws_analysis_job import AWSAnalysisJob
 from src.btap.common_paths import common_paths
 from src.btap.constants import SHARED_RESOURCE_PREFIX
@@ -193,12 +193,10 @@ class AWSBatch:
             return True
 
     def create_job(self, job_id=None, reference_run=False):
-        job=None
-        if self.image_manager.image_name == 'btap_cli':
-            job = AWSBTAPJob(batch=self, job_id=job_id)
-        if self.image_manager.image_name == 'btap_batch':
-            job = AWSAnalysisJob(batch=self, job_id=job_id, reference_run=reference_run)
-        return job
+        return AWSAnalysisJob(batch=self, job_id=job_id, reference_run=reference_run)
+
+    def create_array_job(self, name=None):
+        return AWSBTAPArrayJob(batch=self, name=name)
 
 
 

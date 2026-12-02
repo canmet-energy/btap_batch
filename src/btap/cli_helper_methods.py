@@ -40,7 +40,6 @@ import shutil
 import time
 import copy
 from pathlib import Path
-from src.btap.aws_dynamodb import AWSResultsTable
 import math
 import yaml
 from cryptography.fernet import Fernet
@@ -416,9 +415,6 @@ def build_and_configure_docker_and_aws(btap_batch_branch=None,
         batch_manager = AWSBatch(image_manager=image_manager, name=MANAGER)
         batch_manager.setup(container_vcpu=MANAGER_CONTAINER_VCPU,
                             container_memory=MANAGER_CONTAINER_MEMORY)
-
-        # Create AWS database for results if it does not already exist.
-        AWSResultsTable().create_table()
 
     if compute_environment in ['local']:
         # Build btap_cli image

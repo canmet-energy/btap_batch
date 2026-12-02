@@ -87,7 +87,7 @@ class DockerBTAPJob:
         file = open(self.local_json_file_path, 'r')
         result_data = json.load(file)
         file.close()
-        result_data = self._enumerate_eplus_warnings(job_data=result_data)
+        result_data = self.enumerate_eplus_warnings(result_data)
         return result_data
     def _get_container_error(self):
         # Get error message from error file lcoally and store it in the job_data list.
@@ -101,7 +101,8 @@ class DockerBTAPJob:
             engine_command=self._container_command(),
             log_path=f"{CONTAINER_OUTPUT_PATH}/{self.job_id}/btap_cli.log",
             run_options=self.run_options)
-    def _enumerate_eplus_warnings(self, job_data=None):
+    @staticmethod
+    def enumerate_eplus_warnings(job_data):
         job_data['eplus_warnings'] = sum(
             1 for d in job_data['eplusout_err_table'] if d.get('error_type') == 'warning')
         job_data['eplus_severes'] = sum(

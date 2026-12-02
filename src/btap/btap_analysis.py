@@ -1,4 +1,5 @@
 import logging
+import concurrent.futures
 import os
 import pathlib
 import uuid
@@ -86,6 +87,8 @@ class BTAPAnalysis():
 
         # Storage items
         self.btap_data_df = []
+        # Number of AWS array jobs submitted, used to name them.
+        self.array_job_count = 0
 
 
 
@@ -203,11 +206,9 @@ class BTAPAnalysis():
     # This methods sets the pathnames and creates the input and output folders for the analysis. It also initilizes the
     # sql database.
 
-    def run_datapoint(self, run_options):
-
-        # Save run options to a unique folder. Run options is modified to contain datapoint id, analysis_id and
-        # other run information.
-        # Create datapoint id and path to folder where input file should be saved.
+    # Saves the datapoint's inputs to its own local folder and returns its datapoint id. run_options gets the datapoint id,
+    # analysis id and other run information added.
+    def prepare_datapoint(self, run_options):
         job_id = str(uuid.uuid4())
         run_options[':datapoint_id'] = job_id
         run_options[':analysis_id'] = self.analysis_id
@@ -237,12 +238,35 @@ class BTAPAnalysis():
                         common_paths.analysis_job_id_folder(job_id=job_id))
             logging.info(
                 f"Copying osm file from {local_osm_dict[run_options[':building_type']]} to {common_paths.analysis_job_id_folder(job_id=job_id)}")
+        return job_id
 
-        # Submit Job to batch
+    def run_datapoint(self, run_options):
+        job_id = self.prepare_datapoint(run_options)
         job = self.batch.create_job(job_id=job_id)
-        job_data = job.submit_job(run_options=run_options)
+        return job.submit_job(run_options=run_options)
 
-        return job_data
+    # Runs the datapoints and returns their job_data in the same order. on_result is called with each job_data as
+    # results come in: as each simulation finishes locally, or once the whole AWS array job is done.
+    def run_datapoints(self, run_options_list, on_result=None):
+        if self.compute_environment == 'local':
+            results = [None] * len(run_options_list)
+            with concurrent.futures.ThreadPoolExecutor(self.batch.image_manager.get_threads()) as executor:
+                futures = {executor.submit(self.run_datapoint, run_options): i for i, run_options in enumerate(run_options_list)}
+                for future in concurrent.futures.as_completed(futures):
+                    results[futures[future]] = future.result()
+                    if on_result:
+                        on_result(results[futures[future]])
+            return results
+
+        for run_options in run_options_list:
+            self.prepare_datapoint(run_options)
+        self.array_job_count += 1
+        job = self.batch.create_array_job(name=f"{self.analysis_name}_{self.algorithm_type}_{self.array_job_count}")
+        results = job.run(run_options_list)
+        if on_result:
+            for job_data in results:
+                on_result(job_data)
+        return results
 
     def save_results_to_database(self, job_data):
         if job_data['status'] == 'SUCCEEDED':

@@ -3,7 +3,6 @@ import time
 import botocore
 import tqdm
 import itertools
-import concurrent.futures
 import datetime
 from src.btap.exceptions import FailedSimulationException
 from src.btap.btap_analysis import BTAPAnalysis
@@ -103,29 +102,17 @@ class BTAPParametric(BTAPAnalysis):
 
         # Keep track of simulation time.
         threaded_start = time.time()
-        # Using all your processors minus 1.
-        print(f'Using {self.batch.image_manager.get_threads()} threads.')
-        time.sleep(0.01)
         with tqdm.tqdm(desc=f"Failed:{self.get_num_of_runs_failed()}: Progress Bar", total=len(self.scenarios),
                        colour='green') as pbar:
-            with concurrent.futures.ThreadPoolExecutor(self.batch.image_manager.get_threads()) as executor:
-                futures = []
-                # go through each option scenario
-                for run_options in self.scenarios:
-                    # Executes docker simulation in a thread 
-                    futures.append(executor.submit(self.run_datapoint, run_options=run_options))
-                # Bring simulation thread back to main thread
-                for future in concurrent.futures.as_completed(futures):
-                    # Save results to database.
-                    job_data = future.result()
-                    self.save_results_to_database(job_data)
+            def on_result(job_data):
+                self.save_results_to_database(job_data)
+                message = f'TotalRuns:{self.file_number}\tCompleted:{self.get_num_of_runs_completed()}' \
+                            f'\tFailed:{self.get_num_of_runs_failed()}' \
+                            f'\tElapsed Time: {str(datetime.timedelta(seconds=round(time.time() - threaded_start)))}'
+                logging.info(message)
+                pbar.update(1)
 
-                    # Update user.
-                    message = f'TotalRuns:{self.file_number}\tCompleted:{self.get_num_of_runs_completed()}' \
-                                f'\tFailed:{self.get_num_of_runs_failed()}' \
-                                f'\tElapsed Time: {str(datetime.timedelta(seconds=round(time.time() - threaded_start)))}'
-                    logging.info(message)
-                    pbar.update(1)
+            self.run_datapoints(self.scenarios, on_result=on_result)
 
         # At end of runs update for users.
         message = f'{self.file_number} Simulations completed. No. of failures = {self.get_num_of_runs_failed()} ' \

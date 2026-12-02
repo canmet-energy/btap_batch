@@ -1,186 +1,150 @@
-import os
-from src.btap.aws_s3 import S3
 import json
-import sys
-import boto3
-import time
 import logging
-from random import random
-from src.btap.docker_job import DockerBTAPJob
-from src.btap.aws_credentials import aws_credentials
-from src.btap.aws_dynamodb import AWSResultsTable
-from src.btap.common_paths import common_paths
+import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from random import random
+
+import yaml
+
+from src.btap.aws_credentials import aws_credentials
+from src.btap.aws_s3 import S3
+from src.btap.common_paths import common_paths
+from src.btap.docker_job import DockerBTAPJob
+
+# AWS Batch array jobs hold at most 10,000 child jobs.
+MAX_ARRAY_SIZE = 10000
+# Seconds between status checks of submitted jobs.
+POLL_INTERVAL = 60
+# Parallel S3 transfers when uploading inputs and collecting results.
+S3_WORKERS = 32
 
 
-class AWSBTAPJob(DockerBTAPJob):
-    def __init__(self, batch=None, job_id=None):
-        super().__init__(batch=batch,
-                         job_id=job_id,
-                         )
-
-        self.cloud_job_id = None  # Set by AWS when job is submitted.
-        # update run_options
+# Runs datapoints as AWS Batch array jobs, one child job per datapoint. Each child finds its input folder on S3 by
+# its array index and writes its output to the datapoint's own folder, so errors and logs stay per datapoint.
+class AWSBTAPArrayJob:
+    def __init__(self, batch=None, name=None):
+        self.batch = batch
+        self.name = re.sub(r'[^\w-]', '_', name)
         self.s3_bucket = aws_credentials.account_id
-        self._set_paths()
- 
-    #Overridden methods
-    def _job_url(self):
-        return common_paths.s3_job_url(job_id=self.job_id)
+        self.engine_command = 'bundle exec ruby btap_cli.rb'
 
-    def _set_paths(self):
-        # set for  container command used in btap_cli ruby code.
-        self.input_f = common_paths.s3_btap_cli_container_input_path(self.job_id)
-        self.output_f = common_paths.s3_btap_cli_container_output_path().replace('\\', '/')
-        # Used for copy_folder_to_s3
-        self.source = common_paths.analysis_job_id_folder(job_id=self.job_id)
-        self.target = common_paths.s3_datapoint_input_folder(job_id=self.job_id)
-        # Local json file location
-        self.local_json_file_path = common_paths.analysis_output_job_id_btap_json_path(job_id=self.job_id)
-        # Used in postprocessing successful run from S3 and http url path construction.
-        self.s3_datapoint_output_folder = common_paths.s3_datapoint_output_folder(job_id=self.job_id)
-    def _command_args(self):
-        args = [f"--input_path {self.input_f} ",
-                f"--output_path {self.output_f} "
-                ]
-        return args
-    def _container_command(self):
-        command = ["/bin/bash",
-                   "-c",
-                   super()._container_command()]
-        return command
-    def _update_run_options(self, run_options=None):
-        super()._update_run_options(run_options=run_options)
-        run_options[':s3_bucket'] = self.s3_bucket
-        return run_options
-    def _copy_files_to_run_location(self):
-        logging.info(
-            f"Copying from {self.source} to bucket {self.target}")
-        self.__copy_files_with_retry()
-    def _get_job_results(self):
-        # Gather results from S3
-        s3_btap_data_path = os.path.join(self.s3_datapoint_output_folder, 'btap_data.json').replace('\\', '/')
-        logging.info(
-            f"Getting data from S3 bucket {self.s3_bucket} at path {s3_btap_data_path}")
-        content_object = boto3.resource('s3').Object(self.s3_bucket, s3_btap_data_path)
-        result_data = json.loads(content_object.get()['Body'].read().decode('utf-8'))
-        # Adding simulation high level results from btap_data.json to df.
-        result_data = self._enumerate_eplus_warnings(job_data=result_data)
-        return result_data
+    # Returns each datapoint's job_data, in the same order as run_options_list.
+    def run(self, run_options_list=None):
+        chunks = [run_options_list[i:i + MAX_ARRAY_SIZE] for i in range(0, len(run_options_list), MAX_ARRAY_SIZE)]
+        cloud_job_ids = []
+        for n, chunk in enumerate(chunks):
+            array_name = f"{self.name}_{n}"[-128:]
+            input_folder = common_paths.s3_array_input_folder(array_name)
+            self._upload_inputs(chunk, input_folder)
+            cloud_job_ids.append(self._submit(chunk, input_folder, array_name))
+        self._wait(cloud_job_ids, total=len(run_options_list))
 
-    def _get_container_error(self):
-        # Get error message from error file from S3 and store it in the job_data list.
-        s3_error_txt_path = os.path.join(self.s3_datapoint_output_folder, 'error.txt').replace('\\', '/')
-        try:
-            content_object = boto3.resource('s3').Object(self.s3_bucket, s3_error_txt_path)
-            error_txt = content_object.get()['Body'].read().decode('utf-8')
-            return str(error_txt)
-        except Exception as error:
-            print(f"Could not retrieve error.txt from S3 at {s3_error_txt_path}. Error was {error}")
-            return error
-    
-    def _run_container(self):
-        # See https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/batch.html#Batch.Client.submit_job
-        submitJobResponse = self.__job_wrapper()
-        self.cloud_job_id = submitJobResponse['jobId']
-        self.run_options['cloud_job_id'] = self.cloud_job_id
-        self.run_options['cloud_job_name'] = self.aws_job_name()
-        message = f"Submitted job_id {self.job_id} , job name {self.aws_job_name()} to the job queue {self.batch.job_queue_name}"
+        child_job_ids = []
+        for cloud_job_id, chunk in zip(cloud_job_ids, chunks):
+            child_job_ids.extend([f"{cloud_job_id}:{i}" for i in range(len(chunk))] if len(chunk) > 1 else [cloud_job_id])
+        with ThreadPoolExecutor(S3_WORKERS) as executor:
+            return list(executor.map(self._job_data, run_options_list, child_job_ids))
+
+    def _upload_inputs(self, chunk, input_folder):
+        message = f"Uploading inputs of {len(chunk)} datapoints to s3://{self.s3_bucket}/{input_folder}"
         logging.info(message)
-        # Set initial state of status variables
-        while True:
-            # Don't hammer AWS.. make queries every minute for the run status
-            time.sleep(60 + random())
-            describeJobsResponse = self.__get_job_status()
-            status = describeJobsResponse['jobs'][0]['status']
-            if status == 'SUCCEEDED':
-                message = f"{status} - Job [{self.aws_job_name()} - {self.job_id} - {self.cloud_job_id}]"
-                self.run_options['status'] = status
-                logging.info(message)
-                break
-            elif status == 'FAILED':
-                message = f"{status} - Job [{self.aws_job_name()} - {self.job_id} - {self.cloud_job_id}]"
-                self.run_options['status'] = status
-                logging.error(message)
-                break
-            elif status == 'RUNNING' \
-                    or status == 'SUBMITTED' \
-                    or status == 'PENDING' \
-                    or status == 'RUNNABLE' \
-                    or status == 'STARTING':
-                message = f"{status} - Job [{self.aws_job_name()} - {self.job_id} - {self.cloud_job_id}]"
-                self.run_options['status'] = status
-                AWSResultsTable().save_dict_result(self.run_options)
-                logging.info(message)
+        print(message)
+        with ThreadPoolExecutor(S3_WORKERS) as executor:
+            futures = [executor.submit(self._copy_with_retry,
+                                       common_paths.analysis_job_id_folder(job_id=run_options[':datapoint_id']),
+                                       f"{input_folder}/{index}")
+                       for index, run_options in enumerate(chunk)]
+            for future in futures:
+                future.result()
 
-            else:
-                message = 'UNKNOWN - Job [%s - %s] is %-9s' % (self.aws_job_name(), self.cloud_job_id, status)
-                self.run_options['status'] = status
-                AWSResultsTable().save_dict_result(self.run_options)
-                logging.info(message)
-                sys.stdout.flush()
-    
-    def _was_datapoint_file_generated(self):
+    def _copy_with_retry(self, source, target, n=0):
         try:
-            s3_btap_data_path = os.path.join(self.s3_datapoint_output_folder, 'btap_data.json').replace('\\', '/')
-            S3().s3client.head_object(Bucket=self.s3_bucket,  Key=s3_btap_data_path)
-            return True
+            S3().copy_folder_to_s3(bucket_name=self.s3_bucket, source_folder=source, target_folder=target)
         except Exception:
-            return False
-    
-    # Private methods.
-    def aws_job_name(self):
-        return f"{self.job_id}"
-
-    def __job_wrapper(self, n=0):
-        if len(self.aws_job_name()) > 128 or not re.match(r"^[\w-]+$", self.aws_job_name()):
-            print("aws_job_name is either longer than 128 char or does not only contain alphanumeric or _ and _ charecters.")
-            exit(1)
-        try:
-            batch_client = aws_credentials.batch_client
-            submitJobResponse = batch_client.submit_job(
-                jobName=self.aws_job_name(),
-                jobQueue=self.batch.job_queue_name,
-                jobDefinition=self.batch.job_def_name,
-                containerOverrides={'command': self._container_command()}
-            )
-
-            return submitJobResponse
-        except:
-            # Implementing exponential backoff
-            if n == 8:
-                logging.exception(
-                    f'Failed to submit job {self.aws_job_name()} in 7 tries while using exponential backoff. Error was {sys.exc_info()[0]} ')
-            wait_time = 2 ** n + random()
-            logging.warning(f"JobWrapper:Implementing exponential backoff for job {self.aws_job_name()} for {wait_time}s")
-            time.sleep(wait_time)
-            return self.__job_wrapper(n=n + 1)
-        
-    def __copy_files_with_retry(self, n=0):
-        try:
-            S3().copy_folder_to_s3(bucket_name=self.s3_bucket,
-                                   source_folder=self.source,
-                                   target_folder=self.target)
-        except:
-            # Implementing exponential backoff
-            if n == 8:
-                logging.exception(
-                    f'Failed to copy files from {self.source} to bucket {self.s3_bucket} at {self.target} after 7 tries. Error was {sys.exc_info()[0]}')
+            if n == 7:
+                logging.exception(f'Failed to copy files from {source} to bucket {self.s3_bucket} at {target} after 7 tries.')
                 raise
-            wait_time = 30 + random()
-            logging.warning(f"Copy failed, waiting {wait_time}s before retry {n + 1}/7 for copying from {self.source} to bucket {self.target}")
-            time.sleep(wait_time)
-            return self.__copy_files_with_retry(n=n + 1)
+            time.sleep(30 + random())
+            self._copy_with_retry(source, target, n=n + 1)
 
-    def __get_job_status(self, n=0):
+    def _submit(self, chunk, input_folder, array_name):
+        # Single jobs (array size 1 isn't allowed) don't get an array index, hence the default of 0.
+        command = (f"{self.engine_command}"
+                   f" --input_path \"s3://{self.s3_bucket}/{input_folder}/${{AWS_BATCH_JOB_ARRAY_INDEX:-0}}\""
+                   f" --output_path \"{common_paths.s3_btap_cli_container_output_path()}\"")
+        request = dict(jobName=array_name,
+                       jobQueue=self.batch.job_queue_name,
+                       jobDefinition=self.batch.job_def_name,
+                       containerOverrides={'command': ['/bin/bash', '-c', command]})
+        if len(chunk) > 1:
+            request['arrayProperties'] = {'size': len(chunk)}
+        cloud_job_id = self._with_backoff(lambda: aws_credentials.batch_client.submit_job(**request))['jobId']
+        message = f"Submitted {array_name} ({len(chunk)} datapoints) as job {cloud_job_id} to the job queue {self.batch.job_queue_name}"
+        logging.info(message)
+        print(message)
+        return cloud_job_id
+
+    def _wait(self, cloud_job_ids, total=None):
+        last_message = None
+        while True:
+            jobs = self._with_backoff(lambda: aws_credentials.batch_client.describe_jobs(jobs=cloud_job_ids))['jobs']
+            succeeded = failed = 0
+            for job in jobs:
+                summary = job.get('arrayProperties', {}).get('statusSummary', {job['status']: 1})
+                succeeded += summary.get('SUCCEEDED', 0)
+                failed += summary.get('FAILED', 0)
+            message = f"{succeeded + failed}/{total} simulations finished ({failed} failed)."
+            if message != last_message:
+                logging.info(message)
+                print(message)
+                last_message = message
+            if all(job['status'] in ['SUCCEEDED', 'FAILED'] for job in jobs):
+                return
+            time.sleep(POLL_INTERVAL + random())
+
+    def _job_data(self, run_options, cloud_job_id):
+        job_id = run_options[':datapoint_id']
+        output_folder = common_paths.s3_datapoint_output_folder(job_id=job_id)
+        job_data = dict(run_options)
+        job_data[':job_id'] = job_id
+        job_data[':s3_bucket'] = self.s3_bucket
+        job_data['run_options'] = yaml.dump(run_options)
+        job_data['datapoint_output_url'] = common_paths.s3_job_url(job_id=job_id)
+        job_data['cloud_job_id'] = cloud_job_id
+        s3client = aws_credentials.s3_client
         try:
-            batch_client = aws_credentials.batch_client
-            describeJobsResponse = batch_client.describe_jobs(jobs=[self.cloud_job_id])
-            return describeJobsResponse
-        except:
-            if n == 8:
-                raise (f'Failed to get job status for {self.cloud_job_id} in 7 tries while using exponential backoff.')
+            body = s3client.get_object(Bucket=self.s3_bucket, Key=f"{output_folder}/btap_data.json")['Body'].read()
+        except s3client.exceptions.NoSuchKey:
+            job_data['status'] = 'FAILED'
+            job_data['container_error'] = self._read_error(output_folder)
+            print(f"Datapoint {job_id} failed. The container error is: {job_data['container_error']}")
+            local_json = common_paths.analysis_output_job_id_btap_json_path(job_id=job_id)
+            Path(os.path.dirname(local_json)).mkdir(parents=True, exist_ok=True)
+            with open(local_json, 'w') as outfile:
+                json.dump(job_data, outfile, indent=4)
+            return job_data
+        job_data['status'] = 'SUCCEEDED'
+        job_data.update(DockerBTAPJob.enumerate_eplus_warnings(json.loads(body)))
+        return job_data
+
+    def _read_error(self, output_folder):
+        try:
+            body = aws_credentials.s3_client.get_object(Bucket=self.s3_bucket, Key=f"{output_folder}/error.txt")['Body']
+            return body.read().decode('utf-8')
+        except Exception as error:
+            return f"No btap_data.json or error.txt found in {output_folder}. See the job's CloudWatch log. ({error})"
+
+    @staticmethod
+    def _with_backoff(call, n=0):
+        try:
+            return call()
+        except Exception:
+            if n == 7:
+                raise
             wait_time = 2 ** n + random()
-            logging.warning(f"Status:Implementing exponential backoff for job {self.cloud_job_id} for {wait_time}s")
+            logging.warning(f"AWS call failed, retrying in {wait_time}s")
             time.sleep(wait_time)
-            return self.__get_job_status(n=n + 1)
+            return AWSBTAPArrayJob._with_backoff(call, n=n + 1)

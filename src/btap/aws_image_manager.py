@@ -1,5 +1,5 @@
 from src.btap.aws_credentials import aws_credentials
-from src.btap.constants import MAX_AWS_VCPUS, MAX_SIMULATIONS_PER_ANALYSIS, SHARED_RESOURCE_NAMES
+from src.btap.constants import SHARED_RESOURCE_NAMES
 from src.btap.docker_image_manager import DockerImageManager
 from src.btap.aws_s3 import S3
 from src.btap.aws_iam_roles import IAMCodeBuildRole
@@ -34,12 +34,6 @@ class AWSImageManager(DockerImageManager):
 
     def get_image_uri(self):
         return f"{aws_credentials.account_id}.dkr.ecr.{aws_credentials.region_name}.amazonaws.com/{self._image_repo_name()}:{self._image_tag()}"
-
-    def get_threads(self):
-        if MAX_AWS_VCPUS > MAX_SIMULATIONS_PER_ANALYSIS:
-            return MAX_SIMULATIONS_PER_ANALYSIS
-        else:
-            return MAX_AWS_VCPUS
 
     def _image_repo_name(self):
         return self.image_name
