@@ -164,10 +164,18 @@ class AWSImageManager(DockerImageManager):
             print(f"Deleting CodeBuild project {self._codebuild_project_name()}")
             codebuild.delete_project(name=self._codebuild_project_name())
 
+    @staticmethod
+    def _repository_exists(repository_name):
+        ecr = aws_credentials.ecr_client
+        try:
+            ecr.describe_repositories(repositoryNames=[repository_name])
+            return True
+        except ecr.exceptions.RepositoryNotFoundException:
+            return False
+
     def _create_image_repository(self, repository_name=None):
         ecr = aws_credentials.ecr_client
-        repositories = ecr.describe_repositories()['repositories']
-        if next((item for item in repositories if item["repositoryName"] == repository_name), None) == None:
+        if not self._repository_exists(repository_name):
             message = f"Creating repository {repository_name}"
             logging.info(message)
             ecr.create_repository(repositoryName=repository_name)
@@ -202,8 +210,7 @@ class AWSImageManager(DockerImageManager):
 
     def _delete_image_repository(self, repository_name=None):
         ecr = aws_credentials.ecr_client
-        repositories = ecr.describe_repositories()['repositories']
-        if not next((item for item in repositories if item["repositoryName"] == repository_name), None) == None:
+        if self._repository_exists(repository_name):
             message = f"Deleting repository {repository_name}"
             logging.info(message)
             print(message)
